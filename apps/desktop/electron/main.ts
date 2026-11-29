@@ -200,6 +200,7 @@ import {
   stopFind
 } from './find-in-page'
 import { createFirstRunSetupGate } from './first-run-setup-gate'
+import { createForgeApprovalController } from './forge-approval'
 import { registerFsIpc } from './fs-ipc'
 import {
   filenameFromContentDisposition,
@@ -17245,6 +17246,74 @@ ipcMain.handle('hermes:production-permit:sign', (event, envelope) => {
   return productionPermitController.requestSignedWitness(envelope)
 })
 ipcMain.handle('hermes:production-permit:public-key', () => productionPermitController.publicKeyForEnrollment())
+
+// R03 Forge approvals: an independent Ed25519 key domain (own encrypted key
+// file and key-id prefix). The renderer submits only a closed review
+// envelope; main validates it, stamps the validity window, and requires an
+// explicit native confirmation (default: Cancel) before signing the exact
+// domain-separated bytes the daemon verifies.
+const forgeApprovalController = createForgeApprovalController(
+  app.getPath('userData'),
+  {
+    isEncryptionAvailable: () => safeStorage.isEncryptionAvailable(),
+    encryptString: value => safeStorage.encryptString(value),
+    decryptString: value => safeStorage.decryptString(value),
+    // Linux only: refuse `basic_text` / `unknown` for the Forge authority key.
+    ...(process.platform === 'linux' ? { selectedBackend: () => safeStorage.getSelectedStorageBackend() } : {})
+  },
+  {
+    // Parent the dialog to the main window so it is modal to the app and
+    // cannot be stacked behind other windows; the controller additionally
+    // refuses a second confirmation while one is open.
+    confirm: ({ title, detail }) => {
+      const options = {
+        type: 'warning' as const,
+        title,
+        message: title,
+        detail,
+        buttons: ['Cancel', 'Approve once'],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true
+      }
+      const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null
+
+      return (parent ? dialog.showMessageBoxSync(parent, options) : dialog.showMessageBoxSync(options)) === 1
+    }
+  }
+)
+
+// Forge signing/key IPC is admitted only from the main chat window's own
+// top-level app document. Subframes, webviews, detached contents and the
+// auxiliary windows (pet overlay, quick entry, wake indicator, session and
+// browser windows) are refused even though they are privileged app contents.
+function admitForgeApprovalSender(event) {
+  const window = BrowserWindow.fromWebContents(event.sender)
+  const frame = event.senderFrame
+
+  if (
+    !window ||
+    window.isDestroyed() ||
+    window !== mainWindow ||
+    !trustedAppContents(event.sender) ||
+    !frame ||
+    frame !== event.sender.mainFrame ||
+    !isAppDocument(frame.url, appDocumentUrl())
+  ) {
+    throw new Error('forge approval renderer unavailable')
+  }
+}
+
+ipcMain.handle('hermes:forge-approval:sign', (event, envelope) => {
+  admitForgeApprovalSender(event)
+
+  return forgeApprovalController.requestSignedWitness(envelope)
+})
+ipcMain.handle('hermes:forge-approval:public-key', event => {
+  admitForgeApprovalSender(event)
+
+  return forgeApprovalController.publicKeyForEnrollment()
+})
 
 // Git-driven features (worktrees, review pane, repo scan) — see git-ipc.ts.
 registerGitIpc({ resolveGitBinary, resolveGhBinary })

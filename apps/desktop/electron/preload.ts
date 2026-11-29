@@ -211,6 +211,12 @@ contextBridge.exposeInMainWorld('hermesDesktop', {
     sign: envelope => ipcRenderer.invoke('hermes:production-permit:sign', envelope),
     publicKey: () => ipcRenderer.invoke('hermes:production-permit:public-key')
   },
+  // R03 Forge approvals: separate key domain; main re-validates the closed
+  // review envelope and asks for native confirmation before signing.
+  forgeApproval: {
+    sign: envelope => ipcRenderer.invoke('hermes:forge-approval:sign', envelope),
+    publicKey: () => ipcRenderer.invoke('hermes:forge-approval:public-key')
+  },
   // v2 multi-connection registry: named agent sources (local / remote / cloud / ssh).
   connections: {
     list: () => ipcRenderer.invoke('hermes:connections:list'),

@@ -171,6 +171,11 @@ declare global {
           }
         }>
       }
+      // R03 Forge approvals (separate key domain from productionPermit).
+      forgeApproval: {
+        sign: (envelope: unknown) => Promise<unknown>
+        publicKey: () => Promise<{ key_id: string; public_key: string; public_key_sha256: string }>
+      }
       // v2 multi-connection registry: named agent sources, all persisted
       // together (local + any number of remote/cloud/ssh instances).
       connections: {
