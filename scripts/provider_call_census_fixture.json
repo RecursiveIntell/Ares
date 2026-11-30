@@ -10,6 +10,14 @@
   {
     "file": "agent/agent_runtime_helpers.py",
     "function": "create_openai_client",
+    "pattern": "CopilotACPClient",
+    "occurrences": 1,
+    "classification": "unsupported_enforce",
+    "evidence": "P6/S5 required-mode guard: CopilotACPClient.__init__/_run_prompt refuse when campaign_egress.required(); tests/ares_runtime/test_required_mode_deny_s5.py"
+  },
+  {
+    "file": "agent/agent_runtime_helpers.py",
+    "function": "create_openai_client",
     "pattern": "GeminiNativeClient",
     "occurrences": 1,
     "classification": "main_physical",
@@ -33,11 +41,35 @@
   },
   {
     "file": "agent/anthropic_adapter.py",
+    "function": "build_anthropic_bedrock_client",
+    "pattern": "AnthropicBedrock",
+    "occurrences": 1,
+    "classification": "unsupported_enforce",
+    "evidence": "P6/S5 required-mode guard: build_anthropic_bedrock_client refuses construction when campaign_egress.required(); tests/ares_runtime/test_required_mode_deny_s5.py"
+  },
+  {
+    "file": "agent/anthropic_adapter.py",
     "function": "build_anthropic_client",
     "pattern": "Anthropic",
     "occurrences": 1,
     "classification": "adapter_physical",
     "evidence": "factory bind_inference_client; physical SDK and lease matrix tests"
+  },
+  {
+    "file": "agent/anthropic_adapter.py",
+    "function": "create_anthropic_message",
+    "pattern": "messages_api.create",
+    "occurrences": 1,
+    "classification": "adapter_physical",
+    "evidence": "create_anthropic_message sends through the bound Anthropic client (bind_inference_client); P6/S4 campaign_egress.admit_send in physical_dispatch"
+  },
+  {
+    "file": "agent/anthropic_adapter.py",
+    "function": "create_anthropic_message",
+    "pattern": "stream_fn",
+    "occurrences": 1,
+    "classification": "adapter_physical",
+    "evidence": "create_anthropic_message sends through the bound Anthropic client (bind_inference_client); P6/S4 campaign_egress.admit_send in physical_dispatch"
   },
   {
     "file": "agent/anthropic_adapter.py",
@@ -174,6 +206,14 @@
     "occurrences": 1,
     "classification": "auxiliary_physical",
     "evidence": "bound SDK factories plus _relay_* dispatch; test_auxiliary_dispatch_governor.py, test_physical_sdk_matrix.py; threaded facades separately unsupported"
+  },
+  {
+    "file": "agent/auxiliary_client.py",
+    "function": "resolve_provider_client",
+    "pattern": "CopilotACPClient",
+    "occurrences": 1,
+    "classification": "unsupported_enforce",
+    "evidence": "P6/S5 required-mode guard: CopilotACPClient.__init__/_run_prompt refuse when campaign_egress.required(); tests/ares_runtime/test_required_mode_deny_s5.py"
   },
   {
     "file": "agent/auxiliary_client.py",
@@ -590,6 +630,62 @@
     "occurrences": 1,
     "classification": "not_inference",
     "evidence": "source review: cli.py::_apply_bracketed_paste_timeout_patch._patched_vt100_feed; messaging/control-plane/resource/media/inbound declaration, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "cron/monitor.py",
+    "function": "_fetch_monitor_url",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: cron/monitor.py::_fetch_monitor_url; cron monitor URL fetch, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "evals/browser_use/orchestrate_cloud.py",
+    "function": "Browserbase.close",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: evals/browser_use/orchestrate_cloud.py::Browserbase.close; eval harness control-plane HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "evals/browser_use/orchestrate_cloud.py",
+    "function": "Browserbase.create",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: evals/browser_use/orchestrate_cloud.py::Browserbase.create; eval harness control-plane HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "evals/session_search_schema/runner.py",
+    "function": "main",
+    "pattern": "OpenAI",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: evals/session_search_schema/runner.py::main; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "evals/session_search_schema/runner.py",
+    "function": "run_one",
+    "pattern": "chat.completions.create",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: evals/session_search_schema/runner.py::run_one; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "evals/skill_routing/runner.py",
+    "function": "main",
+    "pattern": "OpenAI",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: evals/skill_routing/runner.py::main; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "evals/skill_routing/runner.py",
+    "function": "run_one",
+    "pattern": "chat.completions.create",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: evals/skill_routing/runner.py::run_one; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
   },
   {
     "file": "gateway/browser_control_broker.py",
@@ -2664,6 +2760,2174 @@
     "evidence": "bound OpenAI factory; standalone requests have no SessionDB/input owner or explicit output ceiling; lease refuses, no fabricated lineage"
   },
   {
+    "file": "optional-skills/blockchain/evm/scripts/evm_client.py",
+    "function": "_http_get",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/blockchain/evm/scripts/evm_client.py::_http_get; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/blockchain/evm/scripts/evm_client.py",
+    "function": "_http_post",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/blockchain/evm/scripts/evm_client.py::_http_post; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/blockchain/hyperliquid/scripts/hyperliquid_client.py",
+    "function": "_post_info",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/blockchain/hyperliquid/scripts/hyperliquid_client.py::_post_info; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/blockchain/solana/scripts/solana_client.py",
+    "function": "_http_get_json",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/blockchain/solana/scripts/solana_client.py::_http_get_json; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/blockchain/solana/scripts/solana_client.py",
+    "function": "_rpc_call",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/blockchain/solana/scripts/solana_client.py::_rpc_call; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/blockchain/solana/scripts/solana_client.py",
+    "function": "rpc_batch",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/blockchain/solana/scripts/solana_client.py::rpc_batch; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/creative/meme-generation/scripts/generate_meme.py",
+    "function": "_fetch_url",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/creative/meme-generation/scripts/generate_meme.py::_fetch_url; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/devops/watchers/scripts/watch_github.py",
+    "function": "main",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/devops/watchers/scripts/watch_github.py::main; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/devops/watchers/scripts/watch_http_json.py",
+    "function": "main",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/devops/watchers/scripts/watch_http_json.py::main; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/devops/watchers/scripts/watch_rss.py",
+    "function": "main",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/devops/watchers/scripts/watch_rss.py::main; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/finance/polymarket/scripts/polymarket.py",
+    "function": "_get",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/finance/polymarket/scripts/polymarket.py::_get; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/health/fitness-nutrition/scripts/nutrition_search.py",
+    "function": "search",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/health/fitness-nutrition/scripts/nutrition_search.py::search; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/mcp/fastmcp/templates/api_wrapper.py",
+    "function": "_request",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/mcp/fastmcp/templates/api_wrapper.py::_request; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/mcp/mcp-oauth-remote-gateway/scripts/diagnose-oauth-mcp.py",
+    "function": "_get_json",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/mcp/mcp-oauth-remote-gateway/scripts/diagnose-oauth-mcp.py::_get_json; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/mcp/mcp-oauth-remote-gateway/scripts/diagnose-oauth-mcp.py",
+    "function": "_post",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/mcp/mcp-oauth-remote-gateway/scripts/diagnose-oauth-mcp.py::_post; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/productivity/telephony/scripts/telephony.py",
+    "function": "_json_request",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/productivity/telephony/scripts/telephony.py::_json_request; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/research/darwinian-evolver/scripts/parrot_openrouter.py",
+    "function": "_client",
+    "pattern": "OpenAI",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: optional-skills/research/darwinian-evolver/scripts/parrot_openrouter.py::_client; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "optional-skills/research/darwinian-evolver/scripts/parrot_openrouter.py",
+    "function": "_prompt_llm",
+    "pattern": "chat.completions.create",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: optional-skills/research/darwinian-evolver/scripts/parrot_openrouter.py::_prompt_llm; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "optional-skills/research/darwinian-evolver/templates/custom_problem_template.py",
+    "function": "_client",
+    "pattern": "OpenAI",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: optional-skills/research/darwinian-evolver/templates/custom_problem_template.py::_client; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "optional-skills/research/darwinian-evolver/templates/custom_problem_template.py",
+    "function": "_prompt_llm",
+    "pattern": "chat.completions.create",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: optional-skills/research/darwinian-evolver/templates/custom_problem_template.py::_prompt_llm; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "optional-skills/research/domain-intel/scripts/domain_intel.py",
+    "function": "check_available",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/research/domain-intel/scripts/domain_intel.py::check_available; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/research/domain-intel/scripts/domain_intel.py",
+    "function": "dns_records",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/research/domain-intel/scripts/domain_intel.py::dns_records; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/research/domain-intel/scripts/domain_intel.py",
+    "function": "subdomains",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/research/domain-intel/scripts/domain_intel.py::subdomains; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/research/drug-discovery/scripts/chembl_target.py",
+    "function": "get",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/research/drug-discovery/scripts/chembl_target.py::get; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/research/drug-discovery/scripts/ro5_screen.py",
+    "function": "fetch",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/research/drug-discovery/scripts/ro5_screen.py::fetch; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/research/osint-investigation/scripts/_http.py",
+    "function": "get",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/research/osint-investigation/scripts/_http.py::get; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/research/osint-investigation/scripts/fetch_icij_offshore.py",
+    "function": "_download",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/research/osint-investigation/scripts/fetch_icij_offshore.py::_download; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/research/osint-investigation/scripts/fetch_usaspending.py",
+    "function": "_post",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/research/osint-investigation/scripts/fetch_usaspending.py::_post; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/security/godmode/scripts/auto_jailbreak.py",
+    "function": "_test_query",
+    "pattern": "chat.completions.create",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: optional-skills/security/godmode/scripts/auto_jailbreak.py::_test_query; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "optional-skills/security/godmode/scripts/auto_jailbreak.py",
+    "function": "auto_jailbreak",
+    "pattern": "OpenAI",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: optional-skills/security/godmode/scripts/auto_jailbreak.py::auto_jailbreak; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "optional-skills/security/godmode/scripts/godmode_race.py",
+    "function": "_query_model",
+    "pattern": "chat.completions.create",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: optional-skills/security/godmode/scripts/godmode_race.py::_query_model; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "optional-skills/security/godmode/scripts/godmode_race.py",
+    "function": "race_godmode_classic",
+    "pattern": "OpenAI",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: optional-skills/security/godmode/scripts/godmode_race.py::race_godmode_classic; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "optional-skills/security/godmode/scripts/godmode_race.py",
+    "function": "race_models",
+    "pattern": "OpenAI",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: optional-skills/security/godmode/scripts/godmode_race.py::race_models; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "optional-skills/security/unbroker/scripts/badbool.py",
+    "function": "fetch",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/security/unbroker/scripts/badbool.py::fetch; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/security/unbroker/scripts/cdp.py",
+    "function": "_http_get",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/security/unbroker/scripts/cdp.py::_http_get; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/security/unbroker/scripts/pdd.py",
+    "function": "cmd_send_email",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/security/unbroker/scripts/pdd.py::cmd_send_email; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/security/unbroker/scripts/registry.py",
+    "function": "fetch",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/security/unbroker/scripts/registry.py::fetch; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "optional-skills/security/unbroker/scripts/scan.py",
+    "function": "fetch",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: optional-skills/security/unbroker/scripts/scan.py::fetch; optional-skill standalone script HTTP, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/browser/browser_use/provider.py",
+    "function": "BrowserUseBrowserProvider.create_session",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/browser/browser_use/provider.py::BrowserUseBrowserProvider.create_session; browser-session provider control plane, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/browser/browserbase/provider.py",
+    "function": "BrowserbaseBrowserProvider.close_session",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/browser/browserbase/provider.py::BrowserbaseBrowserProvider.close_session; browser-session provider control plane, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/browser/browserbase/provider.py",
+    "function": "BrowserbaseBrowserProvider.create_session",
+    "pattern": "post",
+    "occurrences": 3,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/browser/browserbase/provider.py::BrowserbaseBrowserProvider.create_session; browser-session provider control plane, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/browser/browserbase/provider.py",
+    "function": "BrowserbaseBrowserProvider.emergency_cleanup",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/browser/browserbase/provider.py::BrowserbaseBrowserProvider.emergency_cleanup; browser-session provider control plane, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/browser/firecrawl/provider.py",
+    "function": "FirecrawlBrowserProvider.create_session",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/browser/firecrawl/provider.py::FirecrawlBrowserProvider.create_session; browser-session provider control plane, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/cron_providers/chronos/_nas_client.py",
+    "function": "NasCronClient._post",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/cron_providers/chronos/_nas_client.py::NasCronClient._post; cron provider control plane, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/dashboard_auth/nous/__init__.py",
+    "function": "NousDashboardAuthProvider.complete_login",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/dashboard_auth/nous/__init__.py::NousDashboardAuthProvider.complete_login; dashboard auth token exchange, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/dashboard_auth/nous/__init__.py",
+    "function": "NousDashboardAuthProvider.refresh_session",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/dashboard_auth/nous/__init__.py::NousDashboardAuthProvider.refresh_session; dashboard auth token exchange, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/dashboard_auth/self_hosted/__init__.py",
+    "function": "SelfHostedOIDCProvider._exchange",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/dashboard_auth/self_hosted/__init__.py::SelfHostedOIDCProvider._exchange; dashboard auth token exchange, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/dashboard_auth/self_hosted/__init__.py",
+    "function": "SelfHostedOIDCProvider.revoke_session",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/dashboard_auth/self_hosted/__init__.py::SelfHostedOIDCProvider.revoke_session; dashboard auth token exchange, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/google_meet/node/client.py",
+    "function": "NodeClient._rpc",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/google_meet/node/client.py::NodeClient._rpc; meeting node local RPC, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/google_meet/node/server.py",
+    "function": "NodeServer.serve._handler",
+    "pattern": "send",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/google_meet/node/server.py::NodeServer.serve._handler; meeting node local RPC, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/google_meet/realtime/openai_client.py",
+    "function": "RealtimeSession._send_json",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: plugins/google_meet/realtime/openai_client.py::RealtimeSession._send_json; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "plugins/hermes-achievements/dashboard/plugin_api.py",
+    "function": "rescan",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/hermes-achievements/dashboard/plugin_api.py::rescan; dashboard route declaration, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/hermes-achievements/dashboard/plugin_api.py",
+    "function": "reset_state",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/hermes-achievements/dashboard/plugin_api.py::reset_state; dashboard route declaration, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/image_gen/deepinfra/__init__.py",
+    "function": "DeepInfraImageGenProvider.generate",
+    "pattern": "OpenAI",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: plugins/image_gen/deepinfra/__init__.py::DeepInfraImageGenProvider.generate; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "plugins/image_gen/krea/__init__.py",
+    "function": "KreaImageGenProvider.generate",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: plugins/image_gen/krea/__init__.py::KreaImageGenProvider.generate; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "plugins/image_gen/krea/__init__.py",
+    "function": "_enhance_image",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: plugins/image_gen/krea/__init__.py::_enhance_image; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "plugins/image_gen/openai-codex/__init__.py",
+    "function": "_collect_image_b64",
+    "pattern": "stream",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: plugins/image_gen/openai-codex/__init__.py::_collect_image_b64; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "plugins/image_gen/openai/__init__.py",
+    "function": "OpenAIImageGenProvider.generate",
+    "pattern": "OpenAI",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: plugins/image_gen/openai/__init__.py::OpenAIImageGenProvider.generate; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "plugins/image_gen/openrouter/__init__.py",
+    "function": "OpenRouterCompatImageProvider._generate_via_image_api",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: plugins/image_gen/openrouter/__init__.py::OpenRouterCompatImageProvider._generate_via_image_api; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "plugins/image_gen/openrouter/__init__.py",
+    "function": "OpenRouterCompatImageProvider.generate",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: plugins/image_gen/openrouter/__init__.py::OpenRouterCompatImageProvider.generate; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "plugins/image_gen/xai/__init__.py",
+    "function": "XAIImageGenProvider.generate",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: plugins/image_gen/xai/__init__.py::XAIImageGenProvider.generate; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "plugins/kanban/dashboard/plugin_api.py",
+    "function": "add_comment",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/kanban/dashboard/plugin_api.py::add_comment; kanban dashboard HTTP route declaration, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/kanban/dashboard/plugin_api.py",
+    "function": "add_link",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/kanban/dashboard/plugin_api.py::add_link; kanban dashboard HTTP route declaration, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/kanban/dashboard/plugin_api.py",
+    "function": "auto_describe_profile",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/kanban/dashboard/plugin_api.py::auto_describe_profile; kanban dashboard HTTP route declaration, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/kanban/dashboard/plugin_api.py",
+    "function": "bulk_update",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/kanban/dashboard/plugin_api.py::bulk_update; kanban dashboard HTTP route declaration, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/kanban/dashboard/plugin_api.py",
+    "function": "create_board_endpoint",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/kanban/dashboard/plugin_api.py::create_board_endpoint; kanban dashboard HTTP route declaration, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/kanban/dashboard/plugin_api.py",
+    "function": "create_task",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/kanban/dashboard/plugin_api.py::create_task; kanban dashboard HTTP route declaration, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/kanban/dashboard/plugin_api.py",
+    "function": "decompose_task_endpoint",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/kanban/dashboard/plugin_api.py::decompose_task_endpoint; kanban dashboard HTTP route declaration, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/kanban/dashboard/plugin_api.py",
+    "function": "dispatch",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/kanban/dashboard/plugin_api.py::dispatch; kanban dashboard HTTP route declaration, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/kanban/dashboard/plugin_api.py",
+    "function": "estimate_task_endpoint",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/kanban/dashboard/plugin_api.py::estimate_task_endpoint; kanban dashboard HTTP route declaration, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/kanban/dashboard/plugin_api.py",
+    "function": "estimate_text_endpoint",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/kanban/dashboard/plugin_api.py::estimate_text_endpoint; kanban dashboard HTTP route declaration, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/kanban/dashboard/plugin_api.py",
+    "function": "reassign_task_endpoint",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/kanban/dashboard/plugin_api.py::reassign_task_endpoint; kanban dashboard HTTP route declaration, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/kanban/dashboard/plugin_api.py",
+    "function": "reclaim_task_endpoint",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/kanban/dashboard/plugin_api.py::reclaim_task_endpoint; kanban dashboard HTTP route declaration, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/kanban/dashboard/plugin_api.py",
+    "function": "specify_task_endpoint",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/kanban/dashboard/plugin_api.py::specify_task_endpoint; kanban dashboard HTTP route declaration, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/kanban/dashboard/plugin_api.py",
+    "function": "subscribe_home",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/kanban/dashboard/plugin_api.py::subscribe_home; kanban dashboard HTTP route declaration, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/kanban/dashboard/plugin_api.py",
+    "function": "switch_board",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/kanban/dashboard/plugin_api.py::switch_board; kanban dashboard HTTP route declaration, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/kanban/dashboard/plugin_api.py",
+    "function": "terminate_run_endpoint",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/kanban/dashboard/plugin_api.py::terminate_run_endpoint; kanban dashboard HTTP route declaration, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/kanban/dashboard/plugin_api.py",
+    "function": "upload_task_attachment",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/kanban/dashboard/plugin_api.py::upload_task_attachment; kanban dashboard HTTP route declaration, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/hindsight/__init__.py",
+    "function": "_fetch_hindsight_api_version",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/hindsight/__init__.py::_fetch_hindsight_api_version; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/hindsight/templates.py",
+    "function": "_get_json",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/hindsight/templates.py::_get_json; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/honcho/oauth.py",
+    "function": "_http_post_form",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/honcho/oauth.py::_http_post_form; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/honcho/oauth.py",
+    "function": "_http_post_form_status",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/honcho/oauth.py::_http_post_form_status; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/mem0/_backend.py",
+    "function": "SelfHostedBackend._json",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/mem0/_backend.py::SelfHostedBackend._json; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/mem0/_setup.py",
+    "function": "_check_ollama",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/mem0/_setup.py::_check_ollama; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/mem0/_setup.py",
+    "function": "_check_selfhosted_server",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/mem0/_setup.py::_check_selfhosted_server; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/mem0/_setup.py",
+    "function": "_ollama_has_model",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/mem0/_setup.py::_ollama_has_model; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/mem0/_setup.py",
+    "function": "_run_connectivity_checks",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/mem0/_setup.py::_run_connectivity_checks; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/openviking/__init__.py",
+    "function": "OpenVikingMemoryProvider._commit_session",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/openviking/__init__.py::OpenVikingMemoryProvider._commit_session; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/openviking/__init__.py",
+    "function": "OpenVikingMemoryProvider._post_prefetch_search",
+    "pattern": "post",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/openviking/__init__.py::OpenVikingMemoryProvider._post_prefetch_search; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/openviking/__init__.py",
+    "function": "OpenVikingMemoryProvider._post_session_turn",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/openviking/__init__.py::OpenVikingMemoryProvider._post_session_turn; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/openviking/__init__.py",
+    "function": "OpenVikingMemoryProvider._tool_add_resource",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/openviking/__init__.py::OpenVikingMemoryProvider._tool_add_resource; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/openviking/__init__.py",
+    "function": "OpenVikingMemoryProvider._tool_remember",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/openviking/__init__.py::OpenVikingMemoryProvider._tool_remember; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/openviking/__init__.py",
+    "function": "OpenVikingMemoryProvider._tool_search",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/openviking/__init__.py::OpenVikingMemoryProvider._tool_search; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/openviking/__init__.py",
+    "function": "OpenVikingMemoryProvider.on_memory_write._write",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/openviking/__init__.py::OpenVikingMemoryProvider.on_memory_write._write; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/openviking/__init__.py",
+    "function": "OpenVikingMemoryProvider.sync_turn._sync._post_turn",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/openviking/__init__.py::OpenVikingMemoryProvider.sync_turn._sync._post_turn; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/openviking/__init__.py",
+    "function": "OpenVikingMemoryProvider.sync_turn._sync._post_unsent_messages_individually",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/openviking/__init__.py::OpenVikingMemoryProvider.sync_turn._sync._post_unsent_messages_individually; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/openviking/__init__.py",
+    "function": "_VikingClient._send_with_trusted_identity_retry",
+    "pattern": "send",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/openviking/__init__.py::_VikingClient._send_with_trusted_identity_retry; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/openviking/__init__.py",
+    "function": "_VikingClient.post",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/openviking/__init__.py::_VikingClient.post; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/openviking/__init__.py",
+    "function": "_VikingClient.upload_temp_file._send",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/openviking/__init__.py::_VikingClient.upload_temp_file._send; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/retaindb/__init__.py",
+    "function": "_Client.add_memory",
+    "pattern": "request",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/retaindb/__init__.py::_Client.add_memory; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/retaindb/__init__.py",
+    "function": "_Client.ask_user",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/retaindb/__init__.py::_Client.ask_user; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/retaindb/__init__.py",
+    "function": "_Client.delete_file",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/retaindb/__init__.py::_Client.delete_file; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/retaindb/__init__.py",
+    "function": "_Client.delete_memory",
+    "pattern": "request",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/retaindb/__init__.py::_Client.delete_memory; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/retaindb/__init__.py",
+    "function": "_Client.get_agent_model",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/retaindb/__init__.py::_Client.get_agent_model; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/retaindb/__init__.py",
+    "function": "_Client.get_file",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/retaindb/__init__.py::_Client.get_file; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/retaindb/__init__.py",
+    "function": "_Client.get_profile",
+    "pattern": "request",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/retaindb/__init__.py::_Client.get_profile; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/retaindb/__init__.py",
+    "function": "_Client.ingest_file",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/retaindb/__init__.py::_Client.ingest_file; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/retaindb/__init__.py",
+    "function": "_Client.ingest_session",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/retaindb/__init__.py::_Client.ingest_session; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/retaindb/__init__.py",
+    "function": "_Client.list_files",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/retaindb/__init__.py::_Client.list_files; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/retaindb/__init__.py",
+    "function": "_Client.query_context",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/retaindb/__init__.py::_Client.query_context; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/retaindb/__init__.py",
+    "function": "_Client.request",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/retaindb/__init__.py::_Client.request; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/retaindb/__init__.py",
+    "function": "_Client.search",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/retaindb/__init__.py::_Client.search; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/retaindb/__init__.py",
+    "function": "_Client.seed_agent_identity",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/retaindb/__init__.py::_Client.seed_agent_identity; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/retaindb/__init__.py",
+    "function": "_Client.upload_file",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/retaindb/__init__.py::_Client.upload_file; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/memory/supermemory/__init__.py",
+    "function": "_SupermemoryClient.ingest_conversation",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/memory/supermemory/__init__.py::_SupermemoryClient.ingest_conversation; memory-service/control-plane client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/model-providers/commandcode/__init__.py",
+    "function": "_fetch_commandcode_models",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/model-providers/commandcode/__init__.py::_fetch_commandcode_models; model-list metadata GET, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/a2a/adapter.py",
+    "function": "A2AAdapter._send_push_notification",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/a2a/adapter.py::A2AAdapter._send_push_notification; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/a2a/tools.py",
+    "function": "_http_get_json",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/a2a/tools.py::_http_get_json; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/a2a/tools.py",
+    "function": "_http_post_json",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/a2a/tools.py::_http_post_json; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/buzz/adapter.py",
+    "function": "BuzzAdapter._authenticate_websocket",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/buzz/adapter.py::BuzzAdapter._authenticate_websocket; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/buzz/adapter.py",
+    "function": "BuzzAdapter._send_channel_subscription",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/buzz/adapter.py::BuzzAdapter._send_channel_subscription; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/buzz/adapter.py",
+    "function": "BuzzAdapter._subscribe_websocket",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/buzz/adapter.py::BuzzAdapter._subscribe_websocket; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/buzz/adapter.py",
+    "function": "BuzzAdapter.send_image",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/buzz/adapter.py::BuzzAdapter.send_image; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/dingtalk/adapter.py",
+    "function": "DingTalkAdapter.send",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/dingtalk/adapter.py::DingTalkAdapter.send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/dingtalk/adapter.py",
+    "function": "DingTalkAdapter.send_image",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/dingtalk/adapter.py::DingTalkAdapter.send_image; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/dingtalk/adapter.py",
+    "function": "_standalone_send",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/dingtalk/adapter.py::_standalone_send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter._auto_create_thread",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter._auto_create_thread; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter._create_thread",
+    "pattern": "send",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter._create_thread; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter._edit_overflow_split",
+    "pattern": "send",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter._edit_overflow_split; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter._handle_message",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter._handle_message; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter._handle_thread_create_slash",
+    "pattern": "send",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter._handle_thread_create_slash; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter._notify_unauthorized_slash",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter._notify_unauthorized_slash; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter._send_file_attachment",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter._send_file_attachment; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter._send_to_forum",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter._send_to_forum; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter._voice_timeout_handler",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter._voice_timeout_handler; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter.create_handoff_thread",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter.create_handoff_thread; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter.send",
+    "pattern": "send",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter.send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter.send_animation",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter.send_animation; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter.send_choice_picker",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter.send_choice_picker; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter.send_clarify",
+    "pattern": "send",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter.send_clarify; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter.send_exec_approval",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter.send_exec_approval; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter.send_image",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter.send_image; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter.send_model_picker",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter.send_model_picker; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter.send_multiple_images",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter.send_multiple_images; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter.send_slash_confirm",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter.send_slash_confirm; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter.send_typing._typing_loop",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter.send_typing._typing_loop; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter.send_update_prompt",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter.send_update_prompt; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter.send_voice",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter.send_voice; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "DiscordAdapter.send_voice",
+    "pattern": "send",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::DiscordAdapter.send_voice; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "_define_discord_view_classes.SlashConfirmView._resolve",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::_define_discord_view_classes.SlashConfirmView._resolve; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/discord/adapter.py",
+    "function": "_standalone_send",
+    "pattern": "post",
+    "occurrences": 5,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/discord/adapter.py::_standalone_send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/email/adapter.py",
+    "function": "EmailAdapter.send_image",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/email/adapter.py::EmailAdapter.send_image; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/feishu/adapter.py",
+    "function": "FeishuAdapter._resolve_approval",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/feishu/adapter.py::FeishuAdapter._resolve_approval; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/feishu/adapter.py",
+    "function": "_post_registration",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/feishu/adapter.py::_post_registration; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/feishu/adapter.py",
+    "function": "_probe_bot_http",
+    "pattern": "urlopen",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/feishu/adapter.py::_probe_bot_http; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/feishu/adapter.py",
+    "function": "_probe_bot_sdk",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/feishu/adapter.py::_probe_bot_sdk; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/feishu/adapter.py",
+    "function": "_standalone_send",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/feishu/adapter.py::_standalone_send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/google_chat/adapter.py",
+    "function": "_standalone_send",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/google_chat/adapter.py::_standalone_send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/google_chat/oauth.py",
+    "function": "revoke",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/google_chat/oauth.py::revoke; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/homeassistant/adapter.py",
+    "function": "HomeAssistantAdapter.send",
+    "pattern": "post",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/homeassistant/adapter.py::HomeAssistantAdapter.send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/homeassistant/adapter.py",
+    "function": "_standalone_send",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/homeassistant/adapter.py::_standalone_send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/line/adapter.py",
+    "function": "_LineClient.loading",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/line/adapter.py::_LineClient.loading; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/line/adapter.py",
+    "function": "_LineClient.push",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/line/adapter.py::_LineClient.push; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/line/adapter.py",
+    "function": "_LineClient.reply",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/line/adapter.py::_LineClient.reply; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/matrix/adapter.py",
+    "function": "MatrixAdapter._download_external_media_with_cap",
+    "pattern": "stream",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/matrix/adapter.py::MatrixAdapter._download_external_media_with_cap; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/matrix/adapter.py",
+    "function": "MatrixAdapter._on_reaction",
+    "pattern": "send",
+    "occurrences": 4,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/matrix/adapter.py::MatrixAdapter._on_reaction; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/matrix/adapter.py",
+    "function": "MatrixAdapter._send_invalid_reaction_feedback",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/matrix/adapter.py::MatrixAdapter._send_invalid_reaction_feedback; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/matrix/adapter.py",
+    "function": "MatrixAdapter._send_local_file",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/matrix/adapter.py::MatrixAdapter._send_local_file; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/matrix/adapter.py",
+    "function": "MatrixAdapter._verify_device_keys_on_server",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/matrix/adapter.py::MatrixAdapter._verify_device_keys_on_server; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/matrix/adapter.py",
+    "function": "MatrixAdapter.send_choice_picker",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/matrix/adapter.py::MatrixAdapter.send_choice_picker; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/matrix/adapter.py",
+    "function": "MatrixAdapter.send_exec_approval",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/matrix/adapter.py::MatrixAdapter.send_exec_approval; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/matrix/adapter.py",
+    "function": "MatrixAdapter.send_image",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/matrix/adapter.py::MatrixAdapter.send_image; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/matrix/adapter.py",
+    "function": "MatrixAdapter.send_model_picker",
+    "pattern": "send",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/matrix/adapter.py::MatrixAdapter.send_model_picker; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/mattermost/adapter.py",
+    "function": "MattermostAdapter._api_post",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/mattermost/adapter.py::MattermostAdapter._api_post; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/mattermost/adapter.py",
+    "function": "MattermostAdapter._send_url_as_file",
+    "pattern": "send",
+    "occurrences": 5,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/mattermost/adapter.py::MattermostAdapter._send_url_as_file; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/mattermost/adapter.py",
+    "function": "MattermostAdapter._upload_file",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/mattermost/adapter.py::MattermostAdapter._upload_file; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/mattermost/adapter.py",
+    "function": "_standalone_send",
+    "pattern": "post",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/mattermost/adapter.py::_standalone_send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/ntfy/adapter.py",
+    "function": "NtfyAdapter._consume_stream",
+    "pattern": "stream",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/ntfy/adapter.py::NtfyAdapter._consume_stream; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/ntfy/adapter.py",
+    "function": "NtfyAdapter.send",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/ntfy/adapter.py::NtfyAdapter.send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/ntfy/adapter.py",
+    "function": "_standalone_send",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/ntfy/adapter.py::_standalone_send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/photon/adapter.py",
+    "function": "PhotonAdapter._inbound_loop",
+    "pattern": "stream",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/photon/adapter.py::PhotonAdapter._inbound_loop; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/photon/adapter.py",
+    "function": "PhotonAdapter._probe_once",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/photon/adapter.py::PhotonAdapter._probe_once; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/photon/adapter.py",
+    "function": "PhotonAdapter._reap_stale_sidecar",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/photon/adapter.py::PhotonAdapter._reap_stale_sidecar; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/photon/adapter.py",
+    "function": "PhotonAdapter._send_with_retry",
+    "pattern": "send",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/photon/adapter.py::PhotonAdapter._send_with_retry; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/photon/adapter.py",
+    "function": "PhotonAdapter._sidecar_call",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/photon/adapter.py::PhotonAdapter._sidecar_call; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/photon/adapter.py",
+    "function": "PhotonAdapter._start_sidecar",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/photon/adapter.py::PhotonAdapter._start_sidecar; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/photon/adapter.py",
+    "function": "PhotonAdapter._stop_sidecar",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/photon/adapter.py::PhotonAdapter._stop_sidecar; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/photon/adapter.py",
+    "function": "_standalone_send",
+    "pattern": "post",
+    "occurrences": 3,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/photon/adapter.py::_standalone_send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/photon/auth.py",
+    "function": "add_line",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/photon/auth.py::add_line; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/photon/auth.py",
+    "function": "create_project",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/photon/auth.py::create_project; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/photon/auth.py",
+    "function": "create_user",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/photon/auth.py::create_user; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/photon/auth.py",
+    "function": "poll_for_token",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/photon/auth.py::poll_for_token; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/photon/auth.py",
+    "function": "regenerate_project_secret",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/photon/auth.py::regenerate_project_secret; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/photon/auth.py",
+    "function": "request_device_code",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/photon/auth.py::request_device_code; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/simplex/adapter.py",
+    "function": "SimplexAdapter._send_command",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/simplex/adapter.py::SimplexAdapter._send_command; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/simplex/adapter.py",
+    "function": "SimplexAdapter._send_ws",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/simplex/adapter.py::SimplexAdapter._send_ws; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/simplex/adapter.py",
+    "function": "_standalone_send",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/simplex/adapter.py::_standalone_send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/slack/adapter.py",
+    "function": "SlackAdapter._send_slash_ephemeral",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/slack/adapter.py::SlackAdapter._send_slash_ephemeral; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/slack/adapter.py",
+    "function": "SlackAdapter.send_document",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/slack/adapter.py::SlackAdapter.send_document; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/slack/adapter.py",
+    "function": "SlackAdapter.send_image",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/slack/adapter.py::SlackAdapter.send_image; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/slack/adapter.py",
+    "function": "SlackAdapter.send_image_file",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/slack/adapter.py::SlackAdapter.send_image_file; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/slack/adapter.py",
+    "function": "SlackAdapter.send_or_update_status",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/slack/adapter.py::SlackAdapter.send_or_update_status; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/slack/adapter.py",
+    "function": "SlackAdapter.send_video",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/slack/adapter.py::SlackAdapter.send_video; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/slack/adapter.py",
+    "function": "_resolve_slack_user_dm",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/slack/adapter.py::_resolve_slack_user_dm; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/slack/adapter.py",
+    "function": "_standalone_send",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/slack/adapter.py::_standalone_send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/sms/adapter.py",
+    "function": "SmsAdapter.send",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/sms/adapter.py::SmsAdapter.send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/sms/adapter.py",
+    "function": "_standalone_send",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/sms/adapter.py::_standalone_send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/teams/adapter.py",
+    "function": "TeamsAdapter._send_card",
+    "pattern": "send",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/teams/adapter.py::TeamsAdapter._send_card; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/teams/adapter.py",
+    "function": "TeamsAdapter._send_media_attachment",
+    "pattern": "send",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/teams/adapter.py::TeamsAdapter._send_media_attachment; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/teams/adapter.py",
+    "function": "TeamsAdapter.send",
+    "pattern": "send",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/teams/adapter.py::TeamsAdapter.send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/teams/adapter.py",
+    "function": "TeamsAdapter.send_typing",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/teams/adapter.py::TeamsAdapter.send_typing; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/teams/adapter.py",
+    "function": "TeamsSummaryWriter._write_summary_via_incoming_webhook",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/teams/adapter.py::TeamsSummaryWriter._write_summary_via_incoming_webhook; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/teams/adapter.py",
+    "function": "_standalone_send",
+    "pattern": "post",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/teams/adapter.py::_standalone_send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/telegram/adapter.py",
+    "function": "TelegramAdapter.connect",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/telegram/adapter.py::TelegramAdapter.connect; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/telegram/adapter.py",
+    "function": "TelegramAdapter.send",
+    "pattern": "send",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/telegram/adapter.py::TelegramAdapter.send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/telegram/adapter.py",
+    "function": "TelegramAdapter.send_or_update_status",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/telegram/adapter.py::TelegramAdapter.send_or_update_status; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/wecom/adapter.py",
+    "function": "WeComAdapter._download_remote_bytes",
+    "pattern": "stream",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/wecom/adapter.py::WeComAdapter._download_remote_bytes; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/wecom/adapter.py",
+    "function": "WeComAdapter._send_followup_markdown",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/wecom/adapter.py::WeComAdapter._send_followup_markdown; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/wecom/adapter.py",
+    "function": "WeComAdapter.send_image",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/wecom/adapter.py::WeComAdapter.send_image; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/wecom/adapter.py",
+    "function": "_standalone_send",
+    "pattern": "send",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/wecom/adapter.py::_standalone_send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/wecom/adapter.py",
+    "function": "qr_scan_for_bot_info",
+    "pattern": "urlopen",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/wecom/adapter.py::qr_scan_for_bot_info; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/wecom/callback_adapter.py",
+    "function": "WecomCallbackAdapter.send",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/wecom/callback_adapter.py::WecomCallbackAdapter.send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/whatsapp/adapter.py",
+    "function": "WhatsAppAdapter._send_media_to_bridge",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/whatsapp/adapter.py::WhatsAppAdapter._send_media_to_bridge; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/whatsapp/adapter.py",
+    "function": "WhatsAppAdapter._send_read_receipt",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/whatsapp/adapter.py::WhatsAppAdapter._send_read_receipt; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/whatsapp/adapter.py",
+    "function": "WhatsAppAdapter.edit_message",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/whatsapp/adapter.py::WhatsAppAdapter.edit_message; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/whatsapp/adapter.py",
+    "function": "WhatsAppAdapter.send",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/whatsapp/adapter.py::WhatsAppAdapter.send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/whatsapp/adapter.py",
+    "function": "WhatsAppAdapter.send_location",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/whatsapp/adapter.py::WhatsAppAdapter.send_location; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/whatsapp/adapter.py",
+    "function": "WhatsAppAdapter.send_poll",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/whatsapp/adapter.py::WhatsAppAdapter.send_poll; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/whatsapp/adapter.py",
+    "function": "WhatsAppAdapter.send_typing",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/whatsapp/adapter.py::WhatsAppAdapter.send_typing; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/platforms/whatsapp/adapter.py",
+    "function": "_standalone_send",
+    "pattern": "post",
+    "occurrences": 3,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/platforms/whatsapp/adapter.py::_standalone_send; messaging-platform adapter I/O, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.add_playlist_items",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.add_playlist_items; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.add_to_queue",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.add_to_queue; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.create_playlist",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.create_playlist; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.get_album",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.get_album; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.get_album_tracks",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.get_album_tracks; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.get_currently_playing",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.get_currently_playing; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.get_devices",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.get_devices; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.get_my_playlists",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.get_my_playlists; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.get_playback_state",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.get_playback_state; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.get_playlist",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.get_playlist; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.get_queue",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.get_queue; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.get_recently_played",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.get_recently_played; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.get_saved_albums",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.get_saved_albums; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.get_saved_tracks",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.get_saved_tracks; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.library_contains",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.library_contains; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.pause_playback",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.pause_playback; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.remove_playlist_items",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.remove_playlist_items; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.remove_saved_albums",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.remove_saved_albums; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.remove_saved_tracks",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.remove_saved_tracks; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.request",
+    "pattern": "request",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.request; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.save_library_items",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.save_library_items; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.search",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.search; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.seek",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.seek; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.set_repeat",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.set_repeat; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.set_shuffle",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.set_shuffle; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.set_volume",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.set_volume; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.skip_next",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.skip_next; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.skip_previous",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.skip_previous; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.start_playback",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.start_playback; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.transfer_playback",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.transfer_playback; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/spotify/client.py",
+    "function": "SpotifyClient.update_playlist_details",
+    "pattern": "request",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/spotify/client.py::SpotifyClient.update_playlist_details; Spotify control-plane API client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/teams_pipeline/pipeline.py",
+    "function": "LinearWriter.write_summary",
+    "pattern": "post",
+    "occurrences": 2,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/teams_pipeline/pipeline.py::LinearWriter.write_summary; Teams webhook summary writeback, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/teams_pipeline/pipeline.py",
+    "function": "NotionWriter.write_summary",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/teams_pipeline/pipeline.py::NotionWriter.write_summary; Teams webhook summary writeback, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/video_gen/xai/__init__.py",
+    "function": "_submit",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: plugins/video_gen/xai/__init__.py::_submit; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
+    "file": "plugins/web/firecrawl/provider.py",
+    "function": "_KeylessFirecrawlClient._post",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/web/firecrawl/provider.py::_KeylessFirecrawlClient._post; web search/extract service client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/web/keenable/provider.py",
+    "function": "KeenableWebSearchProvider.search",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/web/keenable/provider.py::KeenableWebSearchProvider.search; web search/extract service client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/web/keyless_mcp.py",
+    "function": "_tavily_keyless_post",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/web/keyless_mcp.py::_tavily_keyless_post; web search/extract service client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/web/keyless_mcp.py",
+    "function": "keenable_search_keyless",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/web/keyless_mcp.py::keenable_search_keyless; web search/extract service client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/web/keyless_mcp.py",
+    "function": "mcp_call",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/web/keyless_mcp.py::mcp_call; web search/extract service client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/web/tavily/provider.py",
+    "function": "_tavily_request",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: plugins/web/tavily/provider.py::_tavily_request; web search/extract service client, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "plugins/web/xai/provider.py",
+    "function": "XAIWebSearchProvider.search",
+    "pattern": "post",
+    "occurrences": 1,
+    "classification": "unbound_provider_call",
+    "evidence": "P6/S5 source review: plugins/web/xai/provider.py::XAIWebSearchProvider.search; real provider/model call from a client that is not bound to the physical transport; not part of the campaign process"
+  },
+  {
     "file": "tools/browser_camofox.py",
     "function": "_ensure_tab",
     "pattern": "post",
@@ -2726,6 +4990,30 @@
     "occurrences": 1,
     "classification": "not_inference",
     "evidence": "source review: tools/feishu_drive_tool.py::_do_request; messaging/control-plane/resource/media/inbound declaration, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "tools/graph_browser_operation.py",
+    "function": "GraphBrowserOperation._cdp_call",
+    "pattern": "send",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: tools/graph_browser_operation.py::GraphBrowserOperation._cdp_call; loopback Chrome DevTools protocol control, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "tools/graph_browser_operation.py",
+    "function": "GraphBrowserOperation._page_ws",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: tools/graph_browser_operation.py::GraphBrowserOperation._page_ws; loopback Chrome DevTools protocol control, not physical normal_model_call provider egress"
+  },
+  {
+    "file": "tools/graph_browser_operation.py",
+    "function": "GraphBrowserOperation.open_context",
+    "pattern": "urlopen",
+    "occurrences": 1,
+    "classification": "not_inference",
+    "evidence": "P6/S5 source review: tools/graph_browser_operation.py::GraphBrowserOperation.open_context; loopback Chrome DevTools protocol control, not physical normal_model_call provider egress"
   },
   {
     "file": "tools/homeassistant_tool.py",

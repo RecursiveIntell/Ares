@@ -201,6 +201,13 @@ class DispatchGovernor:
         if not execution_id:
             execution_id = context.get("attempt_id")
         if not execution_id:
+            if self.mode == "enforce":
+                # Fail closed: a physical send with no execution identity can
+                # not be bound to a durable record, so enforce must not allow it.
+                raise EgressDispatchDenied(
+                    "DISPATCH_EXECUTION_ID_MISSING",
+                    "physical send carries no execution id",
+                )
             return None
 
         if self.mode == "enforce" and payload.get("qualification_error"):

@@ -45,6 +45,28 @@ PATTERNS = (
     "urlopen",
     "legacy_thread_bridge",
     "unsupported_transport_scope",
+    # P6/S5: constructors the required-mode deny guards refuse, and the two
+    # aliased Anthropic send calls inside create_anthropic_message().
+    "AnthropicBedrock",
+    "AsyncAnthropicBedrock",
+    "AnthropicVertex",
+    "AsyncAnthropicVertex",
+    "CopilotACPClient",
+    "messages_api.create",
+    "stream_fn",
+)
+# P6/S5: plugins/, cron/, evals/ and optional-skills/ are scanned too (only
+# those that exist) so a provider call cannot hide outside the core packages.
+SCAN_ROOTS = (
+    "agent",
+    "ares_runtime",
+    "hermes_cli",
+    "tools",
+    "gateway",
+    "plugins",
+    "cron",
+    "evals",
+    "optional-skills",
 )
 CLASSIFICATIONS = {
     "main_physical",
@@ -53,6 +75,9 @@ CLASSIFICATIONS = {
     "unsupported_enforce",
     "not_inference",
     "test_fixture",
+    # P6/S5: a real provider/model call from a client that is not bound to the
+    # physical transport (standalone script, eval, plugin). Census-visible only.
+    "unbound_provider_call",
 }
 
 
@@ -132,6 +157,53 @@ def qualify_rows(rows, fixture):
     return result
 
 
+MANIFEST_SCHEMA = "ares.required-mode-send-manifest/v1"
+DISPOSITIONS = {"IN", "DENY"}
+MANIFEST_NAME = "required_mode_send_manifest.json"
+
+
+def check_manifest(rows, manifest):
+    """Required-mode closure (P6/S5): every census identity is classified IN or DENY.
+
+    The manifest is a reviewed classification of this script's own output, not
+    a second ownership system. Returns a dict of problem lists; all empty means
+    closed. Unclassified = census site without a manifest row (a new send site),
+    stale = manifest row without a census site, invalid = malformed/duplicate
+    row, missing disposition/mechanism, or a reason that is not documented.
+    """
+    problems = dict(unclassified=[], stale=[], invalid=[])
+    if not isinstance(manifest, dict) or manifest.get("schema") != MANIFEST_SCHEMA:
+        problems["invalid"].append("manifest schema")
+        return problems
+    reasons = manifest.get("reasons")
+    entries = manifest.get("rows")
+    if not isinstance(reasons, dict) or not isinstance(entries, list):
+        problems["invalid"].append("manifest reasons/rows")
+        return problems
+    mapping = {}
+    for entry in entries:
+        key = tuple(entry.get(k) for k in ("file", "function", "pattern")) if isinstance(entry, dict) else None
+        if (
+            key is None
+            or not all(isinstance(part, str) and part for part in key)
+            or key in mapping
+            or entry.get("disposition") not in DISPOSITIONS
+            or not (isinstance(entry.get("mechanism"), str) and entry["mechanism"])
+            or not (isinstance(entry.get("reason"), str) and reasons.get(entry["reason"]))
+        ):
+            problems["invalid"].append(str(key if key else entry))
+            continue
+        mapping[key] = entry
+    seen = set()
+    for row in rows:
+        key = tuple(row[k] for k in ("file", "function", "pattern"))
+        seen.add(key)
+        if key not in mapping:
+            problems["unclassified"].append("::".join(key))
+    problems["stale"] = ["::".join(key) for key in sorted(set(mapping) - seen)]
+    return problems
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -139,6 +211,11 @@ def main(argv=None):
     )
     parser.add_argument("--fixture", type=Path)
     parser.add_argument("--output", type=Path)
+    parser.add_argument(
+        "--manifest",
+        type=Path,
+        help="required-mode manifest; defaults to " + MANIFEST_NAME + " beside --fixture when present",
+    )
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
     root = args.root.resolve()
@@ -146,7 +223,8 @@ def main(argv=None):
         *root.glob("*.py"),
         *(
             p
-            for name in ("agent", "ares_runtime", "hermes_cli", "tools", "gateway")
+            for name in SCAN_ROOTS
+            if (root / name).is_dir()
             for p in (root / name).rglob("*.py")
         ),
     })
@@ -167,6 +245,16 @@ def main(argv=None):
         if r["classification"] == "unrouted"
         or r["expected_occurrences"] != r["occurrences"]
     ]
+    manifest_path = args.manifest
+    if manifest_path is None and args.fixture is not None:
+        candidate = args.fixture.resolve().parent / MANIFEST_NAME
+        manifest_path = candidate if candidate.is_file() else None
+    manifest_problems = None
+    if manifest_path is not None:
+        manifest_problems = check_manifest(
+            rows, json.loads(manifest_path.read_text(encoding="utf-8"))
+        )
+    manifest_failed = bool(manifest_problems and any(manifest_problems.values()))
     document = dict(
         schema="ares.provider-call-census/v1",
         root=str(root),
@@ -174,6 +262,7 @@ def main(argv=None):
         limitations="Static attribute-call suffixes only; aliases, dynamic getattr and opaque native internals require independent review.",
         rows=qualified,
         stale_fixture=stale,
+        required_mode_manifest=manifest_problems,
         unqualified=len(invalid),
         classification_counts=dict(
             sorted(Counter(r["classification"] for r in qualified).items())
@@ -184,7 +273,7 @@ def main(argv=None):
         args.output.write_text(rendered, encoding="utf-8")
     else:
         print(rendered, end="")
-    return 1 if args.check and (invalid or stale) else 0
+    return 1 if args.check and (invalid or stale or manifest_failed) else 0
 
 
 if __name__ == "__main__":
