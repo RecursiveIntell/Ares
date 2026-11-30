@@ -1,0 +1,23 @@
+diff --git a/tools/file_operations.py b/tools/file_operations.py
+index f29efa9..8619b59 100644
+--- a/tools/file_operations.py
++++ b/tools/file_operations.py
+@@ -2939,7 +2939,7 @@ class ShellFileOperations(FileOperations):
+                 # Preserve requested root order and each backend's ordering.
+                 # Fetch a prefix plus one lookahead, then paginate the combined
+                 # sequence once; per-root offsets would discard valid results.
+-                sub = self._search_files(pattern, p, offset + limit + 1, 0)
++                sub = self._search_files(pattern, p, limit, offset)
+             else:
+                 sub = self._search_content(pattern, p, file_glob, limit, offset,
+                                            output_mode, context)
+@@ -2953,8 +2953,7 @@ class ShellFileOperations(FileOperations):
+         # Respect the caller's limit across the merged set.
+         merged.matches = merged.matches[:limit]
+         if target == "files":
+-            merged.truncated = merged.truncated or len(merged.files) > offset + limit
+-            merged.files = merged.files[offset:offset + limit]
++            merged.files = merged.files[:limit]
+         else:
+             merged.files = merged.files[:limit]
+         note = f"path contained {len(parts)} entries; searched {len(existing)} that exist"
