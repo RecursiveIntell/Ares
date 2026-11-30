@@ -1085,3 +1085,23 @@ def test_handshake_probe_that_does_not_see_absent_refuses_required_mode(monkeypa
         assert ce.required() is False
     finally:
         daemon.close()
+
+
+def test_streaming_request_body_is_denied_before_the_owner(rig):
+    """M57 / P57: an unbuffered (streaming) body never reaches the owner.
+
+    The send path refuses it via ``body_error`` and ``check_route`` refuses a
+    non-bytes body again. The assertion is on the specific denial code, so a
+    change that only fails by accident (for example an AttributeError that the
+    outer handler maps to OWNER_ERROR) does not satisfy it.
+    """
+    def stream():
+        yield message_body()
+
+    with rig.client("counting") as client, denied("ROUTE_NOT_ALLOWED"):
+        token = pd._call.set(make_basis(1))
+        try:
+            client.post(ENDPOINT, content=stream(), headers=HEADERS)
+        finally:
+            pd._call.reset(token)
+    assert rig.sent == 0 and rig.owner_traffic() == []
