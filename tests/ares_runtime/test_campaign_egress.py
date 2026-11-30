@@ -142,7 +142,8 @@ def test_leased_send_reserve_begin_send_settle_once_and_framing(rig):
     assert reserve["request_digest"] == ce.request_digest(message_body())
     assert reserve["max_input_tokens"] == len(message_body()) and reserve["max_output_tokens"] == 64
     assert settle["outcome"] == "observed" and (settle["input_tokens"], settle["output_tokens"]) == (11, 7)
-    assert settle["response_digest"].startswith("sha256:")
+    assert len(settle["response_digest"]) == 64 and set(settle["response_digest"]) <= set("0123456789abcdef")
+    assert settle["evidence_digest"] is None         # closed wire shape: all four nullable members present
     assert rig.daemon.charged == rig.daemon.quote   # one full reservation
 
 
@@ -702,10 +703,13 @@ def _settle_outcome(rig, reply_bytes=None, status=200, extra=None):
 def test_settlement_rule(rig, reply, expected):
     settle = _settle_outcome(rig, reply)
     assert settle["outcome"] == expected
+    assert set(settle) == {"kind", "lease_ref", "outcome", "response_digest", "evidence_digest",
+                           "input_tokens", "output_tokens"}
     if expected == "unknown":
-        assert set(settle) == {"kind", "lease_ref", "outcome", "evidence_digest"}
+        assert settle["evidence_digest"] and settle["response_digest"] is None
+        assert settle["input_tokens"] is None and settle["output_tokens"] is None
     else:
-        assert set(settle) == {"kind", "lease_ref", "outcome", "response_digest", "input_tokens", "output_tokens"}
+        assert settle["response_digest"] and settle["evidence_digest"] is None
     assert rig.daemon.charged == rig.daemon.quote
 
 
