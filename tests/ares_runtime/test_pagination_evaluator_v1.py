@@ -290,8 +290,13 @@ def test_query_log_is_append_only_and_confirm_is_single_use(tmp_path, monkeypatc
 
 
 def test_selection_without_custody_is_refused(tmp_path, capsys):
+    # The custody refusal does not depend on the candidate's content (run()
+    # reads the bytes, then seed_for refuses a missing custody before any
+    # evaluation), so any bytes will do. candidate("baseline") would make this
+    # test depend on the frozen baseline git object, which a shallow CI
+    # checkout does not have.
     cand = tmp_path / "f.py"
-    cand.write_bytes(candidate("baseline"))
+    cand.write_bytes(b"# candidate bytes are irrelevant to the custody refusal\n")
     assert cli.main(["--candidate", str(cand), "--partition", "selection"]) == 2
     assert cli.main(["--candidate", str(cand), "--partition", "confirm", "--custody", str(tmp_path / "none")]) == 2
 
