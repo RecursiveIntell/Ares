@@ -17,6 +17,7 @@ import types
 import uuid
 import weakref
 from typing import Any, NoReturn
+from ares_runtime import campaign_egress
 from ares_runtime.transport_lease import SendBudget
 
 
@@ -594,6 +595,7 @@ def _begin_buffered(request):
     explicit = None if basis is None else basis.get("explicit_reasoning_request")
     capture = _capture.get()
     capture_ticket = capture.begin({**observation, "explicit_reasoning_request": explicit}) if capture is not None else None
+    campaign_ticket = None
     try:
         if _explicit_reasoning.get() is not None and basis is None:
             raise EgressDispatchDenied("EXPLICIT_REASONING_UNBOUND", "inference send lacks a logical request owner")
@@ -603,8 +605,20 @@ def _begin_buffered(request):
             validate_explicit_reasoning(
                 explicit, observation.get("native_controls"),
                 protocol=(observation.get("resolved_route") or {}).get("wire_protocol"))
+        # Mandatory campaign egress owner (P6/S4): only when the set-once
+        # process-wide required flag is on. It reserves, begins once and
+        # returns a leased ticket, or denies; no bytes exist before it.
+        if campaign_egress.required():
+            campaign_ticket = campaign_egress.admit_send(request, body, body_error, basis)
         tickets = begin_llm_dispatch(observation, dispatch_phase="physical_send")
+        if campaign_ticket is not None:
+            tickets.append(campaign_ticket)
     except BaseException as error:
+        if campaign_ticket is not None:
+            # Begun but never sent (a later governor refused): the attempt stays
+            # charged and is recorded unknown; it is never resent.
+            with contextlib.suppress(BaseException):
+                campaign_ticket.settle(outcome="denied_by_peer", error=error)
         if capture_ticket is not None:
             outcome, cause = _dispatch_error_settlement(error)
             if isinstance(error, EgressDispatchDenied):
@@ -652,9 +666,17 @@ class _Observation:
         self.finished = False
         self.pending_sdk_close = False
 
+    def note_response_headers(self, headers):
+        for ticket in self.tickets:
+            if isinstance(ticket, campaign_egress.CampaignSendTicket):
+                ticket.note_response_headers(headers)
+
     def update(self, data):
         self.digest.update(data)
         self.length += len(data)
+        for ticket in self.tickets:
+            if isinstance(ticket, campaign_egress.CampaignSendTicket):
+                ticket.observe_response_chunk(data)
         if self.budget is not None:
             self.budget.remaining()
 
@@ -865,7 +887,7 @@ class _SyncTransport(httpx.BaseTransport):
         from ares_runtime.transport_lease import bounded_transport
         from ares_runtime.dispatch_route import is_noncompletion_request
 
-        if is_noncompletion_request(request):
+        if not campaign_egress.required() and is_noncompletion_request(request):
             return self.inner.handle_request(request)
         tickets = _begin(request)
         owner = None
@@ -889,6 +911,7 @@ class _SyncTransport(httpx.BaseTransport):
                 _raise_governance(error)
             raise
         observation = _Observation(tickets, response.status_code)
+        observation.note_response_headers(response.headers)
         response.extensions[_OBSERVATION_EXTENSION] = observation
         response.stream = _SyncBody(response.stream, observation, owner)
         return response
@@ -905,7 +928,7 @@ class _AsyncTransport(httpx.AsyncBaseTransport):
         from ares_runtime.transport_lease import bounded_transport, _bounded
         from ares_runtime.dispatch_route import is_noncompletion_request
 
-        if is_noncompletion_request(request):
+        if not campaign_egress.required() and is_noncompletion_request(request):
             return await self.inner.handle_async_request(request)
         tickets = _begin(request)
         owner = None
@@ -937,6 +960,7 @@ class _AsyncTransport(httpx.AsyncBaseTransport):
                 _raise_governance(error)
             raise
         observation = _Observation(tickets, response.status_code)
+        observation.note_response_headers(response.headers)
         response.extensions[_OBSERVATION_EXTENSION] = observation
         response.stream = _AsyncBody(response.stream, observation, owner)
         return response
