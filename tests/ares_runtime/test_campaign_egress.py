@@ -991,128 +991,97 @@ def test_settle_unknown_after_governor_refusal_keeps_attempt_charged_once(rig, m
         post(client, 1)                          # the begun attempt is spent; never resent
     assert rig.sent == 0 and rig.daemon.charged == rig.daemon.quote
 
+
 # --------------------------------------------------------------------------
-# Regression tests for mutation survivors (P6 S4)
+# Single-guard witnesses for mutation survivors (P6 S4 follow-up)
+#
+# Each test below drives one guard through the real client/transport so that
+# removing that guard alone changes the outcome. Guards that are provably
+# redundant (a second check refuses the same input) are listed in the PR body
+# instead of being given a vacuous test.
 # --------------------------------------------------------------------------
 
-def test_async_noncompletion_does_not_bypass_required_mode(rig):
-    """M03: the async transport path must also guard against noncompletion."""
-    # The existing test only exercises sync GET/PUT; ensure the async
-    # call() path also refuses noncompletion in required mode.
-    # We can't easily hit the async path without a real server, so we
-    # verify the check_route is the single admission point for all transports.
-    config = rig.config
-    from ares_runtime.campaign_egress import check_route
-    class R:
-        method = "POST"
-        url = config.endpoint
-    # noncompletion body: valid bytes but missing max_tokens
-    body = b'{"model":"claude-haiku-5-5","messages":[{"role":"user","content":"x"}]}'
-    check_route(R(), body, config)
+def test_async_noncompletion_request_is_denied_in_required_mode(rig):
+    """M03: the async transport must not exempt non-completion requests."""
+    async def run():
+        async with httpx.AsyncClient(transport=_AsyncTransport(rig.counting), trust_env=False) as client:
+            token = pd._call.set(make_basis(1))
+            try:
+                # /v1/models is on the non-completion allow-list, so without the
+                # required-mode guard it would bypass the owner entirely.
+                return await client.get(BASE + "/v1/models", headers=HEADERS)
+            finally:
+                pd._call.reset(token)
 
-def test_allow_list_model_in_terms(rig):
-    """M09: body model must equal the terms model."""
-    config = rig.config
-    from ares_runtime.campaign_egress import validate_body
-    body = '{"model":"different-model","messages":[{"role":"user","content":"x"}],"max_tokens":10}'.encode()
+    with denied():
+        asyncio.run(run())
+    assert rig.sent == 0 and rig.owner_traffic() == []
+
+
+def test_qualification_error_on_the_call_basis_denies_before_reserve(rig):
+    """M26: a basis that reports a qualification error has no attempt identity."""
+    basis = make_basis(1)
+    basis["qualification_error"] = "UNQUALIFIED_CALL"
+    token = pd._call.set(basis)
     try:
-        validate_body(body, config)
-        assert False
-    except Exception as e:
-        assert "body model is not in the loaded terms" in str(e)
+        with rig.client("counting") as client, denied("NO_ATTEMPT_IDENTITY"):
+            client.post(ENDPOINT, content=message_body(), headers=HEADERS)
+    finally:
+        pd._call.reset(token)
+    assert rig.sent == 0 and rig.owner_traffic() == []
 
-def test_allow_list_api_mode_in_terms(rig):
-    """M10: route api_mode must equal terms api_mode."""
-    config = rig.config
-    from ares_runtime.campaign_egress import check_route
-    class R:
-        method = "POST"
-        url = config.endpoint
-    # The route identity must include the correct api_mode; wrong api_mode fails in check_route
-    from ares_runtime.dispatch_route import resolve_dispatch_route
-    body = b'{"model":"claude-haiku-5-5","messages":[{"role":"user","content":"x"}],"max_tokens":10}'
-    route = resolve_dispatch_route(body, route=config.endpoint)
-    assert route["api_mode"] == "anthropic_messages"
 
-def test_allow_list_provider_identity_in_terms(rig):
-    """M11: provider identity must match terms."""
-    config = rig.config
-    from ares_runtime.campaign_egress import check_route
-    class R:
-        method = "POST"
-        url = "https://other.example.com/v1/messages"
-    # Provider identity is validated in check_route via resolve_dispatch_route,
-    # which validates the route against the terms. The URL check happens first.
-    # This test ensures a different endpoint is rejected.
+def _reserve_reply_mutation(rig, mutate):
+    def hook(kind, reply):
+        return mutate(reply) if kind == "inference_reserve" else reply
+    rig.daemon.mutate_reply = hook
+    with rig.client("counting") as client, denied("OWNER_REPLY_INVALID"):
+        post(client, 1)
+    assert rig.sent == 0
+
+
+def test_owner_reply_with_a_foreign_request_id_is_refused(rig):
+    """M34: a reply must correlate to the request it answers."""
+    _reserve_reply_mutation(rig, lambda reply: {**reply, "request_id": "ares:" + "0" * 32})
+
+
+def test_owner_reply_with_an_extra_member_is_refused(rig):
+    """M35: a reply must have exactly the verb's closed key set."""
+    _reserve_reply_mutation(rig, lambda reply: {**reply, "unexpected": 1})
+
+
+def test_owner_reply_with_an_invalid_value_is_refused(rig):
+    """M36: reply values must pass the verb's own validator."""
+    _reserve_reply_mutation(rig, lambda reply: {**reply, "reservation_ref": "has space"})
+
+
+def test_owner_reply_frame_over_the_length_bound_is_refused(rig):
+    """M39: a frame longer than MAX_FRAME_BYTES is never read."""
+    def pad(reply):
+        # An otherwise *valid* reserve reply, whitespace-padded past the bound:
+        # only the length check can refuse it.
+        body = json.dumps(reply).encode()
+        return body[:-1] + b" " * (ce.MAX_FRAME_BYTES + 1) + b"}"
+    _reserve_reply_mutation(rig, pad)
+
+
+def test_non_200_with_clean_usage_still_settles_unknown(rig):
+    """M43: observed requires a complete 200, even when the usage parses cleanly."""
+    settle = _settle_outcome(rig, message_reply(), status=500)
+    assert settle["outcome"] == "unknown"
+
+
+def test_handshake_probe_that_does_not_see_absent_refuses_required_mode(monkeypatch):
+    """M52: the enable probe must read the dummy attempt as absent."""
+    daemon = FakeDaemon()
     try:
-        check_route(R(), b'{"model":"claude-haiku-5-5","messages":[{"role":"user","content":"x"}],"max_tokens":10}', config)
-        assert False
-    except Exception as e:
-        assert "request is not the pinned endpoint" in str(e)
-
-def test_identity_qualification_error_denied(rig):
-    """M26: qualification_error in basis must deny attempt identity."""
-    from ares_runtime.campaign_egress import _attempt_identity
-    basis = {"materialization": {"context": {"qualification_error": True}}}
-    try:
-        _attempt_identity(basis)
-        assert False
-    except Exception as e:
-        assert "CAMPAIGN_NO_ATTEMPT_IDENTITY" in str(e)
-
-def test_identity_missing_context_denied(rig):
-    """M27: missing context must deny attempt identity."""
-    from ares_runtime.campaign_egress import _attempt_identity
-    basis = {"materialization": {}}
-    try:
-        _attempt_identity(basis)
-        assert False
-    except Exception as e:
-        assert "CAMPAIGN_NO_ATTEMPT_IDENTITY" in str(e)
-
-def test_reply_request_id_correlation(rig):
-    """M34: reply request_id must match request."""
-    # The _validate method enforces request_id equality; a reply with
-    # a different request_id raises OWNER_REPLY_INVALID.
-    # Integration tests exercise the wire framing.
-
-def test_reply_closed_key_set(rig):
-    """M35: reply must have exactly the expected keys for each verb."""
-    pass
-
-def test_reply_value_validation(rig):
-    """M36: reply values must pass the verb's check function."""
-    pass
-
-def test_frame_length_bound(rig):
-    """M39: frames exceeding MAX_FRAME_BYTES must be refused."""
-    from ares_runtime.campaign_egress import _OwnerClient, CampaignEgressConfig
-    config = rig.config
-    client = _OwnerClient(config)
-    large_fields = {"session_ref": "x" * 70000, "attempt_key": "a" * 64, "request_digest": "blake3:" + "0"*64}
-    try:
-        client.call("inference_readback", large_fields)
-    except Exception as e:
-        assert "OWNER_REQUEST_TOO_LARGE" in str(e)
-
-def test_observed_requires_clean_complete_200(rig):
-    """M43: observed settlement requires complete 200 response."""
-    pass
-
-def test_handshake_probe_sees_absent_attempt(rig):
-    """M52: enable_required_mode probe must see 'absent' state."""
-    pass
-
-def test_unbuffered_body_denied(rig):
-    """M57: unbuffered (non-bytes) body must be denied."""
-    from ares_runtime.campaign_egress import check_route, CampaignEgressConfig
-    config = rig.config
-    class R:
-        method = "POST"
-        url = config.endpoint
-    try:
-        check_route(R(), "not-bytes", config)
-        assert False
-    except Exception as e:
-        assert "buffered request body required" in str(e)
-
+        monkeypatch.setattr(ce, "_STATE", None)
+        daemon.mutate_reply = lambda kind, reply: (
+            {**reply, "state": "reserved"} if kind == "inference_readback" else reply)
+        config = ce.CampaignEgressConfig(socket_path=daemon.path, model=MODEL, max_input_bytes=60_000,
+                                         max_output_tokens=4096, software_generation=GENERATION, endpoint=ENDPOINT)
+        with pytest.raises(ce.CampaignEgressError, match="PROBE_NOT_ABSENT"):
+            ce.enable_required_mode(config)
+        assert ce.required() is False
+    finally:
+        daemon.close()
