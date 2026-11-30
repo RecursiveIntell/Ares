@@ -42,14 +42,22 @@ BWRAP = "/usr/bin/bwrap"
 HIDDEN = (str(Path.home() / ".ares"),)
 
 
-# The child runs the system interpreter: the evaluator's own interpreter may live
-# under a hidden directory (the Ares runtime venv is inside ~/.ares).
-CHILD_PYTHON = "/usr/bin/python3.14"
+def child_python() -> str:
+    """The real interpreter behind the evaluator's own ``sys.executable``.
+
+    A venv's ``python`` is a symlink; resolving it gives the base interpreter,
+    which must lie outside every masked directory (the Ares runtime venv sits
+    inside ~/.ares, its base interpreter does not).
+    """
+    real = os.path.realpath(sys.executable)
+    if any(real == h or real.startswith(h.rstrip("/") + "/") for h in HIDDEN):
+        raise ChildError("the evaluator's interpreter lives inside a masked directory")
+    return real
 
 
 def child_argv(overlay: Path, workdir: Path) -> list[str]:
     # The worker is copied into the overlay, so nothing under a hidden path is needed.
-    return [CHILD_PYTHON, "-I", "-S", "-B", str(overlay / "_p4_worker.py"), str(overlay), str(workdir)]
+    return [child_python(), "-I", "-S", "-B", str(overlay / "_p4_worker.py"), str(overlay), str(workdir)]
 
 
 def sandboxed_argv(overlay: Path, workdir: Path, trees: Path) -> list[str]:

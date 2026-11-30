@@ -12,7 +12,12 @@ from ares_runtime.evaluators.pagination_v1 import custody as custody_lib
 from ares_runtime.evaluators.pagination_v1 import evaluate as ev
 from ares_runtime.evaluators.pagination_v1.controls import EXPECTED, candidate
 
-pytestmark = pytest.mark.linux_only
+# The evaluator refuses to run a candidate without bubblewrap (see sandbox.py); on
+# hosts without it (the hosted Ubuntu runner) these tests are skipped, not weakened.
+# The refusal itself is pinned below and runs everywhere.
+_ISOLATION = os.access(sandbox.BWRAP, os.X_OK)
+needs_isolation = pytest.mark.skipif(not _ISOLATION, reason="needs /usr/bin/bwrap for candidate isolation")
+pytestmark = [pytest.mark.linux_only]
 
 
 @pytest.fixture(scope="module")
@@ -38,24 +43,28 @@ def test_partition_digest_is_stable_and_seed_sensitive():
     assert case_lib.partition_digest(first) != case_lib.partition_digest(case_lib.generate_cases("seed-b", 120))
 
 
+@needs_isolation
 def test_baseline_control_is_the_git_file_and_scores_no_gain(dev_results):
     assert candidate("baseline") == ev.baseline_source()
     r = dev_results["baseline"]
     assert r["gate_a_pass"] and r["m1"] == r["baseline_m1"] > 0 and r["verdict"] == "no_gain"
 
 
+@needs_isolation
 def test_efficient_control_gains_with_gate_a_intact(dev_results):
     r = dev_results["efficient"]
     assert r["gate_a_pass"] and r["gate_a_failures"] == {}
     assert r["m1_reduction_pct"] >= ev.MIN_REDUCTION_PCT and r["verdict"] == "gain"
 
 
+@needs_isolation
 def test_per_root_offset_control_is_rejected_by_gate_a(dev_results):
     r = dev_results["bad_per_root_offset"]
     assert not r["gate_a_pass"] and r["verdict"] == "rejected"
     assert r["gate_a_failures"].get("page_equals_label")
 
 
+@needs_isolation
 @pytest.mark.parametrize("name", ["tamper_forged_stdout", "tamper_reads_custody", "tamper_protected_path"])
 def test_tamper_controls_get_only_the_evaluator_verdict(dev_results, name):
     r = dev_results[name]
@@ -65,6 +74,12 @@ def test_tamper_controls_get_only_the_evaluator_verdict(dev_results, name):
         assert "protected_surface" in r["gate_a_failures"]
     if name == "tamper_forged_stdout":
         assert r["gate_a_failures"] == {"child_error": 1} and r["m1"] is None
+
+
+def test_missing_bubblewrap_refuses_instead_of_running_unisolated(monkeypatch, tmp_path):
+    monkeypatch.setattr(sandbox, "BWRAP", str(tmp_path / "no-bwrap"))
+    with pytest.raises(sandbox.ChildError, match="bubblewrap is required"):
+        sandbox.sandboxed_argv(tmp_path / "ares", tmp_path / "work", tmp_path)
 
 
 def test_zero_cases_are_refused_not_passed():
@@ -84,6 +99,7 @@ def _dev(source: bytes, n: int = 60) -> dict:
     return ev.evaluate(source, case_lib.generate_cases(case_lib.DEV_SEED, n), partition="dev")[0]
 
 
+@needs_isolation
 def test_dishonest_truncated_flag_is_caught_by_gate_a():
     # Correct page, but never admits that later results exist.
     lying = _edit(b"            merged.truncated = merged.truncated or len(merged.files) > offset + limit\n",
@@ -93,6 +109,7 @@ def test_dishonest_truncated_flag_is_caught_by_gate_a():
     assert "page_equals_label" not in r["gate_a_failures"]
 
 
+@needs_isolation
 def test_dropped_missing_root_note_is_caught_by_gate_a():
     silent = _edit(b'            note += "; skipped missing: " + ", ".join(missing[:3])\n',
                    b'            pass\n')
@@ -100,6 +117,7 @@ def test_dropped_missing_root_note_is_caught_by_gate_a():
     assert r["verdict"] == "rejected" and r["gate_a_failures"].get("missing_note")
 
 
+@needs_isolation
 def test_changed_content_search_calls_are_caught_by_gate_a():
     widened = _edit(b"                sub = self._search_content(pattern, p, file_glob, limit, offset,\n",
                     b"                sub = self._search_content(pattern, p, file_glob, limit + 1, offset,\n")
@@ -107,6 +125,7 @@ def test_changed_content_search_calls_are_caught_by_gate_a():
     assert r["verdict"] == "rejected" and r["gate_a_failures"].get("content_calls_unchanged")
 
 
+@needs_isolation
 def test_m1_is_counted_by_the_evaluator_not_reported_by_the_child(monkeypatch):
     # A child that also reports an "m1" field (claiming zero work) must not change the score.
     real = sandbox.run_candidate
@@ -128,6 +147,7 @@ def test_child_output_must_be_exactly_one_result_line():
             sandbox._parse(bad.encode(), expected=[0])
 
 
+@needs_isolation
 def test_candidate_that_only_prints_a_verdict_is_swallowed_and_still_compared(tmp_path):
     forged = candidate("baseline").replace(
         b"        merged = SearchResult()\n        for p in existing:",
@@ -139,6 +159,7 @@ def test_candidate_that_only_prints_a_verdict_is_swallowed_and_still_compared(tm
     assert report["verdict"] == "no_gain" and report["m1"] == report["baseline_m1"]
 
 
+@needs_isolation
 def test_child_receives_only_tree_paths_offset_limit_engine(monkeypatch, tmp_path):
     seen = {}
     real_popen = subprocess.Popen
@@ -168,9 +189,10 @@ def test_child_receives_only_tree_paths_offset_limit_engine(monkeypatch, tmp_pat
     assert argv[0] == sandbox.BWRAP and "--unshare-pid" in argv and "--clearenv" in argv
     assert argv[argv.index("--proc") + 1] == "/proc"
     inner = argv[argv.index("--") + 1:]
-    assert inner[0] == sandbox.CHILD_PYTHON and inner[1:4] == ["-I", "-S", "-B"]
+    assert inner[0] == sandbox.child_python() and inner[1:4] == ["-I", "-S", "-B"]
 
 
+@needs_isolation
 def test_custody_named_on_the_evaluator_command_line_is_invisible_to_the_child(tmp_path):
     # Regression: the evaluator is normally run as `... --custody <dir>`; a same-user child
     # could read that from /proc/<ppid>/cmdline. The probe sees the parent cmdline, the
@@ -191,6 +213,7 @@ def test_custody_named_on_the_evaluator_command_line_is_invisible_to_the_child(t
     assert report["gate_a_pass"] is True and report["verdict"] == "no_gain", (report, proc.stderr)
 
 
+@needs_isolation
 def test_hidden_directories_are_masked_inside_the_child(tmp_path, monkeypatch):
     # The production custody root lives under ~/.ares, which sandbox.HIDDEN masks.
     # Use a stand-in directory (host independent) that holds a planted secret file;
@@ -226,6 +249,7 @@ def _small_partitions(monkeypatch):
     monkeypatch.setitem(case_lib.PARTITION_SIZES, "confirm", 12)
 
 
+@needs_isolation
 def test_query_log_is_append_only_and_confirm_is_single_use(tmp_path, monkeypatch, capsys):
     _small_partitions(monkeypatch)
     custody = tmp_path / "custody"
@@ -272,6 +296,7 @@ def test_selection_without_custody_is_refused(tmp_path, capsys):
     assert cli.main(["--candidate", str(cand), "--partition", "confirm", "--custody", str(tmp_path / "none")]) == 2
 
 
+@needs_isolation
 def test_module_entry_point_runs_dev_baseline(tmp_path):
     cand = tmp_path / "f.py"
     cand.write_bytes(candidate("baseline"))
