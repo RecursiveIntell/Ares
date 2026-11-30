@@ -285,6 +285,23 @@ class _ACPChatNamespace:
         self.completions = _ACPChatCompletions(client)
 
 
+def _refuse_in_required_mode() -> None:
+    """Campaign required mode (P6/S5): a subprocess client is not governable.
+
+    Its provider traffic never crosses the in-process physical transport, so
+    construction and use are both refused. Outside required mode: no-op.
+    """
+    from ares_runtime import campaign_egress
+
+    if campaign_egress.required():
+        from hermes_cli.middleware import EgressDispatchDenied
+
+        raise EgressDispatchDenied(
+            "UNSUPPORTED_TRANSPORT",
+            "Copilot ACP subprocess client is not governable in campaign required mode",
+        )
+
+
 class CopilotACPClient:
     """Minimal OpenAI-client-compatible facade for Copilot ACP."""
 
@@ -301,6 +318,7 @@ class CopilotACPClient:
         args: list[str] | None = None,
         **_: Any,
     ):
+        _refuse_in_required_mode()
         self.api_key = api_key or "copilot-acp"
         self.base_url = base_url or ACP_MARKER_BASE_URL
         self._default_headers = dict(default_headers or {})
@@ -394,6 +412,7 @@ class CopilotACPClient:
         return completion
 
     def _run_prompt(self, prompt_text: str, *, timeout_seconds: float) -> tuple[str, str]:
+        _refuse_in_required_mode()
         # Fast-fail when the CLI doesn't support the ACP args we'd pass.
         # Without this guard, a CLI like Claude Code v2.x exits with
         # ``error: unknown option '--acp'`` immediately, then the parent

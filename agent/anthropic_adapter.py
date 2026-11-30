@@ -1001,6 +1001,18 @@ def build_anthropic_bedrock_client(region: str):
 
     Auth uses the boto3 default credential chain (IAM roles, SSO, env vars).
     """
+    from ares_runtime import campaign_egress
+
+    if campaign_egress.required():
+        # The SDK owns this client's HTTP stack and signs requests itself, so
+        # it is not bound to the governed physical transport. Required mode
+        # refuses it at construction rather than permit an ungoverned send.
+        from hermes_cli.middleware import EgressDispatchDenied
+
+        raise EgressDispatchDenied(
+            "UNSUPPORTED_TRANSPORT",
+            "AnthropicBedrock client is not governable in campaign required mode",
+        )
     _anthropic_sdk = _get_anthropic_sdk()
     if _anthropic_sdk is None:
         raise ImportError(

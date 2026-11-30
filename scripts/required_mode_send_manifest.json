@@ -1,0 +1,5343 @@
+{
+ "schema": "ares.required-mode-send-manifest/v1",
+ "description": "Reviewed required-mode disposition (IN or DENY) for every provider-call census identity. Identity = file + qualified function + pattern, exactly as in scripts/provider_call_census.py output.",
+ "reasons": {
+  "anthropic_main_path": "Campaign main producer path: Anthropic Messages via the bound Anthropic client; every physical send is admitted by campaign_egress.admit_send (lease or EgressDispatchDenied) before any byte.",
+  "route_allowlist_other_wire": "Bound client of another provider/wire protocol: reaches the physical transport, where campaign_egress.check_route denies anything but the pinned Anthropic Messages endpoint before reserve.",
+  "aux_disabled_first_campaign": "Auxiliary/relay path: disabled for the first campaign (decision 6); any send that does reach the physical transport is admitted only on the pinned route with a logical-call basis, otherwise denied by check_route/attempt identity.",
+  "scope_guard_unsupported": "unsupported_transport_scope/legacy_thread_bridge: denied unconditionally in required mode (S5), before any dispatch ticket and independent of leases.",
+  "scope_guard_constructor": "Ungovernable or unbound client: construction/use is refused when campaign_egress.required() (S5).",
+  "out_of_process_inference": "Real provider call from a standalone script, eval, plugin or tool that is not bound to the physical transport; excluded from the campaign worker process by policy (decision 9: dedicated worker with these surfaces disabled). Not mechanically intercepted by S5; shown in the census so additions fail review.",
+  "not_inference_surface": "Non-model I/O (messaging, control plane, resource, media, local IPC, metadata GET). Never on the campaign route and unmetered; the campaign worker must not enable the surface. Not mechanically intercepted by S5."
+ },
+ "rows": [
+  {
+   "file": "agent/account_usage.py",
+   "function": "redeem_codex_reset_credit",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "agent/agent_runtime_helpers.py",
+   "function": "create_openai_client",
+   "pattern": "CopilotACPClient",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_constructor"
+  },
+  {
+   "file": "agent/agent_runtime_helpers.py",
+   "function": "create_openai_client",
+   "pattern": "GeminiNativeClient",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/agent_runtime_helpers.py",
+   "function": "create_openai_client",
+   "pattern": "OpenAI",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/anthropic_adapter.py",
+   "function": "_build_anthropic_client_with_bearer_hook",
+   "pattern": "Anthropic",
+   "disposition": "IN",
+   "mechanism": "owner_admit",
+   "reason": "anthropic_main_path"
+  },
+  {
+   "file": "agent/anthropic_adapter.py",
+   "function": "build_anthropic_bedrock_client",
+   "pattern": "AnthropicBedrock",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_constructor"
+  },
+  {
+   "file": "agent/anthropic_adapter.py",
+   "function": "build_anthropic_client",
+   "pattern": "Anthropic",
+   "disposition": "IN",
+   "mechanism": "owner_admit",
+   "reason": "anthropic_main_path"
+  },
+  {
+   "file": "agent/anthropic_adapter.py",
+   "function": "create_anthropic_message",
+   "pattern": "messages_api.create",
+   "disposition": "IN",
+   "mechanism": "owner_admit",
+   "reason": "anthropic_main_path"
+  },
+  {
+   "file": "agent/anthropic_adapter.py",
+   "function": "create_anthropic_message",
+   "pattern": "stream_fn",
+   "disposition": "IN",
+   "mechanism": "owner_admit",
+   "reason": "anthropic_main_path"
+  },
+  {
+   "file": "agent/anthropic_adapter.py",
+   "function": "refresh_anthropic_oauth_pure",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "agent/anthropic_adapter.py",
+   "function": "run_hermes_oauth_login_pure",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "agent/auxiliary_client.py",
+   "function": "_AsyncAnthropicCompletionsAdapter.create",
+   "pattern": "legacy_thread_bridge",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_unsupported"
+  },
+  {
+   "file": "agent/auxiliary_client.py",
+   "function": "_AsyncBedrockCompletionsAdapter.create",
+   "pattern": "legacy_thread_bridge",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_unsupported"
+  },
+  {
+   "file": "agent/auxiliary_client.py",
+   "function": "_AsyncCodexCompletionsAdapter.create",
+   "pattern": "legacy_thread_bridge",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_unsupported"
+  },
+  {
+   "file": "agent/auxiliary_client.py",
+   "function": "_CodexCompletionsAdapter.create",
+   "pattern": "responses.create",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "aux_disabled_first_campaign"
+  },
+  {
+   "file": "agent/auxiliary_client.py",
+   "function": "_acreate_with_stream",
+   "pattern": "chat.completions.create",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "aux_disabled_first_campaign"
+  },
+  {
+   "file": "agent/auxiliary_client.py",
+   "function": "_async_call_llm_impl._acreate",
+   "pattern": "chat.completions.create",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "aux_disabled_first_campaign"
+  },
+  {
+   "file": "agent/auxiliary_client.py",
+   "function": "_create_openai_client",
+   "pattern": "OpenAI",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "aux_disabled_first_campaign"
+  },
+  {
+   "file": "agent/auxiliary_client.py",
+   "function": "_create_with_progress",
+   "pattern": "chat.completions.create",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "aux_disabled_first_campaign"
+  },
+  {
+   "file": "agent/auxiliary_client.py",
+   "function": "_relay_async_completion",
+   "pattern": "chat.completions.create",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "aux_disabled_first_campaign"
+  },
+  {
+   "file": "agent/auxiliary_client.py",
+   "function": "_relay_sync_completion",
+   "pattern": "chat.completions.create",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "aux_disabled_first_campaign"
+  },
+  {
+   "file": "agent/auxiliary_client.py",
+   "function": "_relay_sync_stream.callback",
+   "pattern": "chat.completions.create",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "aux_disabled_first_campaign"
+  },
+  {
+   "file": "agent/auxiliary_client.py",
+   "function": "_resolve_api_key_provider",
+   "pattern": "GeminiNativeClient",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "aux_disabled_first_campaign"
+  },
+  {
+   "file": "agent/auxiliary_client.py",
+   "function": "_run_protected_sync_provider_call",
+   "pattern": "unsupported_transport_scope",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_unsupported"
+  },
+  {
+   "file": "agent/auxiliary_client.py",
+   "function": "_to_async_client",
+   "pattern": "AsyncGeminiNativeClient",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "aux_disabled_first_campaign"
+  },
+  {
+   "file": "agent/auxiliary_client.py",
+   "function": "_to_async_client",
+   "pattern": "AsyncOpenAI",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "aux_disabled_first_campaign"
+  },
+  {
+   "file": "agent/auxiliary_client.py",
+   "function": "resolve_provider_client",
+   "pattern": "CopilotACPClient",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_constructor"
+  },
+  {
+   "file": "agent/auxiliary_client.py",
+   "function": "resolve_provider_client",
+   "pattern": "GeminiNativeClient",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "aux_disabled_first_campaign"
+  },
+  {
+   "file": "agent/auxiliary_client.py",
+   "function": "resolve_provider_client",
+   "pattern": "OpenAI",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "aux_disabled_first_campaign"
+  },
+  {
+   "file": "agent/bedrock_adapter.py",
+   "function": "_get_bedrock_control_client",
+   "pattern": "boto3.client",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "agent/bedrock_adapter.py",
+   "function": "_get_bedrock_runtime_client",
+   "pattern": "boto3.client",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/bedrock_adapter.py",
+   "function": "call_converse",
+   "pattern": "converse",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/bedrock_adapter.py",
+   "function": "call_converse_stream",
+   "pattern": "converse",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/bedrock_adapter.py",
+   "function": "call_converse_stream",
+   "pattern": "converse_stream",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/bedrock_adapter.py",
+   "function": "probe_bedrock_context_length",
+   "pattern": "converse",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/chat_completion_helpers.py",
+   "function": "_dispatch_nonstreaming_api_request",
+   "pattern": "chat.completions.create",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/chat_completion_helpers.py",
+   "function": "_dispatch_nonstreaming_api_request",
+   "pattern": "converse",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/chat_completion_helpers.py",
+   "function": "handle_max_iterations",
+   "pattern": "chat.completions.create",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/chat_completion_helpers.py",
+   "function": "interruptible_streaming_api_call._bedrock_call",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/chat_completion_helpers.py",
+   "function": "interruptible_streaming_api_call._bedrock_call._open_bedrock_stream",
+   "pattern": "converse",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/chat_completion_helpers.py",
+   "function": "interruptible_streaming_api_call._bedrock_call._open_bedrock_stream",
+   "pattern": "converse_stream",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/chat_completion_helpers.py",
+   "function": "interruptible_streaming_api_call._call_anthropic",
+   "pattern": "stream",
+   "disposition": "IN",
+   "mechanism": "owner_admit",
+   "reason": "anthropic_main_path"
+  },
+  {
+   "file": "agent/chat_completion_helpers.py",
+   "function": "interruptible_streaming_api_call._call_anthropic._open_anthropic_stream",
+   "pattern": "messages.stream",
+   "disposition": "IN",
+   "mechanism": "owner_admit",
+   "reason": "anthropic_main_path"
+  },
+  {
+   "file": "agent/chat_completion_helpers.py",
+   "function": "interruptible_streaming_api_call._call_chat_completions",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/chat_completion_helpers.py",
+   "function": "interruptible_streaming_api_call._call_chat_completions._open_stream",
+   "pattern": "chat.completions.create",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/codex_runtime.py",
+   "function": "run_codex_stream",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/codex_runtime.py",
+   "function": "run_codex_stream._open_codex_stream",
+   "pattern": "responses.create",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/gemini_native_adapter.py",
+   "function": "AsyncGeminiNativeClient._create_chat_completion",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/gemini_native_adapter.py",
+   "function": "AsyncGeminiNativeClient._stream_completion",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/gemini_native_adapter.py",
+   "function": "GeminiNativeClient._create_chat_completion",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/gemini_native_adapter.py",
+   "function": "GeminiNativeClient._stream_completion._generator",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/gemini_native_adapter.py",
+   "function": "probe_gemini_tier",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "agent/model_metadata.py",
+   "function": "_query_local_context_length_uncached",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "agent/model_metadata.py",
+   "function": "_query_ollama_api_show_uncached",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "agent/model_metadata.py",
+   "function": "query_ollama_num_ctx",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "agent/model_metadata.py",
+   "function": "query_ollama_supports_vision",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "agent/pet/store.py",
+   "function": "_download",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "agent/proxy_sources/iron_proxy.py",
+   "function": "_http_download",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "agent/proxy_sources/iron_proxy.py",
+   "function": "reload_proxy",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "agent/relay_llm.py",
+   "function": "stream_current",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "agent/secret_sources/bitwarden.py",
+   "function": "_http_download",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "agent/transports/codex_app_server.py",
+   "function": "CodexAppServerClient.initialize",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "agent/transports/codex_app_server.py",
+   "function": "CodexAppServerClient.request",
+   "pattern": "unsupported_transport_scope",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_unsupported"
+  },
+  {
+   "file": "agent/transports/codex_app_server_session.py",
+   "function": "CodexAppServerSession._compact_thread",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_unsupported"
+  },
+  {
+   "file": "agent/transports/codex_app_server_session.py",
+   "function": "CodexAppServerSession._ensure_started",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "agent/transports/codex_app_server_session.py",
+   "function": "CodexAppServerSession._issue_interrupt",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "agent/transports/codex_app_server_session.py",
+   "function": "CodexAppServerSession._run_turn",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_unsupported"
+  },
+  {
+   "file": "agent/transports/codex_app_server_session.py",
+   "function": "CodexAppServerSession.request_steer",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_unsupported"
+  },
+  {
+   "file": "agent/transports/ri_llm.py",
+   "function": "RiPipeline.call",
+   "pattern": "_native.call",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_unsupported"
+  },
+  {
+   "file": "agent/transports/ri_llm.py",
+   "function": "RiPipeline.call",
+   "pattern": "unsupported_transport_scope",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_unsupported"
+  },
+  {
+   "file": "agent/transports/ri_llm.py",
+   "function": "RiPipeline.call_structured",
+   "pattern": "_native.call_structured",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_unsupported"
+  },
+  {
+   "file": "agent/transports/ri_llm.py",
+   "function": "RiPipeline.call_structured",
+   "pattern": "unsupported_transport_scope",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_unsupported"
+  },
+  {
+   "file": "agent/verify/runner.py",
+   "function": "_poll_readiness",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "agent/video_gen_provider.py",
+   "function": "OpenAICompatibleVideoGenProvider.generate",
+   "pattern": "OpenAI",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "ares_runtime/bedrock_lease.py",
+   "function": "_Raw.read",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "ares_runtime/physical_dispatch.py",
+   "function": "_BotocoreBody.stream",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "ares_runtime/physical_dispatch.py",
+   "function": "bind_bedrock_client.send_once",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "ares_runtime/physical_dispatch.py",
+   "function": "legacy_thread_bridge",
+   "pattern": "unsupported_transport_scope",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_unsupported"
+  },
+  {
+   "file": "cli.py",
+   "function": "_apply_bracketed_paste_timeout_patch._patched_vt100_feed",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "cron/monitor.py",
+   "function": "_fetch_monitor_url",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "evals/browser_use/orchestrate_cloud.py",
+   "function": "Browserbase.close",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "evals/browser_use/orchestrate_cloud.py",
+   "function": "Browserbase.create",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "evals/session_search_schema/runner.py",
+   "function": "main",
+   "pattern": "OpenAI",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "evals/session_search_schema/runner.py",
+   "function": "run_one",
+   "pattern": "chat.completions.create",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "evals/skill_routing/runner.py",
+   "function": "main",
+   "pattern": "OpenAI",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "evals/skill_routing/runner.py",
+   "function": "run_one",
+   "pattern": "chat.completions.create",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "gateway/browser_control_broker.py",
+   "function": "BrowserControlBroker._emit_cancel_frames",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/browser_control_broker.py",
+   "function": "BrowserControlBroker.attach",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/browser_control_broker.py",
+   "function": "BrowserControlBroker.dispatch",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/delivery.py",
+   "function": "DeliveryRouter._deliver_to_platform",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/delivery.py",
+   "function": "DeliveryTransport.send",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/kanban_watchers.py",
+   "function": "GatewayKanbanWatchersMixin._kanban_notifier_watcher",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/base.py",
+   "function": "BasePlatformAdapter._notify_media_delivery_failure",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/base.py",
+   "function": "BasePlatformAdapter._process_message_background",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/base.py",
+   "function": "BasePlatformAdapter._send_with_retry",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/base.py",
+   "function": "BasePlatformAdapter.send_clarify",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/base.py",
+   "function": "BasePlatformAdapter.send_document",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/base.py",
+   "function": "BasePlatformAdapter.send_image",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/base.py",
+   "function": "BasePlatformAdapter.send_image_file",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/base.py",
+   "function": "BasePlatformAdapter.send_private_notice",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/base.py",
+   "function": "BasePlatformAdapter.send_video",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/base.py",
+   "function": "BasePlatformAdapter.send_voice",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/base.py",
+   "function": "cache_audio_from_url",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/base.py",
+   "function": "cache_image_from_url",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/bluebubbles.py",
+   "function": "BlueBubblesAdapter._api_post",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/bluebubbles.py",
+   "function": "BlueBubblesAdapter._send_attachment",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/bluebubbles.py",
+   "function": "BlueBubblesAdapter._send_attachment",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/bluebubbles.py",
+   "function": "BlueBubblesAdapter.mark_read",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/bluebubbles.py",
+   "function": "BlueBubblesAdapter.send_typing",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/qqbot/adapter.py",
+   "function": "QQAdapter._api_request",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/qqbot/adapter.py",
+   "function": "QQAdapter._call_stt",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/qqbot/adapter.py",
+   "function": "QQAdapter._ensure_token",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/qqbot/adapter.py",
+   "function": "QQAdapter.send_image",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/qqbot/onboard.py",
+   "function": "_create_bind_task",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/qqbot/onboard.py",
+   "function": "_poll_bind_result",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/signal.py",
+   "function": "SignalAdapter._notify_batch_pacing",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/signal.py",
+   "function": "SignalAdapter._rpc",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/signal.py",
+   "function": "SignalAdapter._sse_listener",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/webhook.py",
+   "function": "WebhookAdapter._deliver_cross_platform",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/weixin.py",
+   "function": "_api_post._do",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/weixin.py",
+   "function": "_upload_ciphertext._do_upload",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/weixin.py",
+   "function": "send_weixin_direct",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/whatsapp_cloud.py",
+   "function": "WhatsAppCloudAdapter._dispatch_interactive_reply",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/whatsapp_cloud.py",
+   "function": "WhatsAppCloudAdapter._post_interactive",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/whatsapp_cloud.py",
+   "function": "WhatsAppCloudAdapter._send_media",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/whatsapp_cloud.py",
+   "function": "WhatsAppCloudAdapter._upload_media",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/whatsapp_cloud.py",
+   "function": "WhatsAppCloudAdapter.send",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/whatsapp_cloud.py",
+   "function": "WhatsAppCloudAdapter.send_clarify",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/whatsapp_cloud.py",
+   "function": "WhatsAppCloudAdapter.send_typing",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/yuanbao.py",
+   "function": "ConnectionManager._authenticate",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/yuanbao.py",
+   "function": "ConnectionManager._handle_frame",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/yuanbao.py",
+   "function": "ConnectionManager._heartbeat_loop",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/yuanbao.py",
+   "function": "ConnectionManager.send_biz_request",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/yuanbao.py",
+   "function": "HeartbeatManager.send_heartbeat_once",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/yuanbao.py",
+   "function": "MessageSender.send_direct",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/yuanbao.py",
+   "function": "OwnerCommandMiddleware.handle",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/yuanbao.py",
+   "function": "SignManager.fetch",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/yuanbao.py",
+   "function": "YuanbaoAdapter.send_dm",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/yuanbao_media.py",
+   "function": "download_url",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/platforms/yuanbao_media.py",
+   "function": "get_cos_credentials",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/relay/__init__.py",
+   "function": "_post_policy",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/relay/__init__.py",
+   "function": "_post_provision",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/relay/__init__.py",
+   "function": "_resolve_relay_identity_token",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/relay/adapter.py",
+   "function": "RelayAdapter._send_lifecycle_ack._ack",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/relay/media.py",
+   "function": "RelayMediaClient.download._get",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/relay/media.py",
+   "function": "RelayMediaClient.upload._post",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/relay/ws_transport.py",
+   "function": "WebSocketRelayTransport._send",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._check_session_stalls",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._deliver_platform_notice",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._deliver_queued_first_response",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._echo_pending_stt_transcripts_once",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._ensure_telegram_system_topic",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._handle_message",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._handle_message_with_agent",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._handle_voice_channel_input",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._notify_active_sessions_of_shutdown",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._notify_interrupted_cron_jobs",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._prepare_inbound_message_text",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._process_handoff",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._redeliver_claimed_obligations",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._run_agent_inner",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._run_agent_inner._notify_long_running",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._run_agent_via_proxy",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._run_background_task_inner",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._run_process_watcher",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._send_goal_status_notice",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._send_home_channel_startup_notifications",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._send_restart_notification",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._send_session_db_warning_notifications",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._send_update_notification",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._watch_update_progress",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "GatewayRunner._watch_update_progress._flush_buffer",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "TurnRunner._send_native_task_card_progress._send_or_edit_fallback",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "TurnRunner.run_sync._approval_notify_sync",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "TurnRunner.run_sync._deliver_bg_review_message",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "TurnRunner.run_sync._interim_assistant_cb",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "TurnRunner.send_progress_messages",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "TurnRunner.send_progress_messages._send_progress_text",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/run.py",
+   "function": "_send_or_update_status_coro",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/slash_commands.py",
+   "function": "GatewaySlashCommandsMixin._handle_approve_command",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/slash_commands.py",
+   "function": "GatewaySlashCommandsMixin._handle_deny_command",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/stream_consumer.py",
+   "function": "GatewayStreamConsumer._flush_segment_tail_on_edit_failure",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/stream_consumer.py",
+   "function": "GatewayStreamConsumer._handle_approval_boundary",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/stream_consumer.py",
+   "function": "GatewayStreamConsumer._send_commentary",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/stream_consumer.py",
+   "function": "GatewayStreamConsumer._send_empty_fallback_final",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/stream_consumer.py",
+   "function": "GatewayStreamConsumer._send_fallback_final",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/stream_consumer.py",
+   "function": "GatewayStreamConsumer._send_new_chunk",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/stream_consumer.py",
+   "function": "GatewayStreamConsumer._send_or_edit",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/stream_consumer.py",
+   "function": "GatewayStreamConsumer._try_fresh_final",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/streaming_tts_consumer.py",
+   "function": "StreamingTTSConsumer._iter_stream_chunks",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/systemd_notify.py",
+   "function": "notify",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "gateway/wake.py",
+   "function": "_self_post_chat_completion",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/auth.py",
+   "function": "_codex_device_code_login",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/auth.py",
+   "function": "_minimax_post_form",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/auth.py",
+   "function": "_poll_for_token",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/auth.py",
+   "function": "_probe_single_zai_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_unsupported"
+  },
+  {
+   "file": "hermes_cli/auth.py",
+   "function": "_probe_single_zai_endpoint",
+   "pattern": "unsupported_transport_scope",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_unsupported"
+  },
+  {
+   "file": "hermes_cli/auth.py",
+   "function": "_refresh_access_token",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/auth.py",
+   "function": "_refresh_qwen_cli_tokens",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/auth.py",
+   "function": "_refresh_spotify_oauth_state",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/auth.py",
+   "function": "_request_device_code",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/auth.py",
+   "function": "_spotify_exchange_code_for_tokens",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/auth.py",
+   "function": "_xai_oauth_poll_device_token",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/auth.py",
+   "function": "_xai_oauth_request_device_code",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/auth.py",
+   "function": "refresh_codex_oauth_pure",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/auth.py",
+   "function": "refresh_xai_oauth_pure",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/auth_commands.py",
+   "function": "_interactive_auth",
+   "pattern": "boto3.client",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/banner.py",
+   "function": "_github_compare_behind",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/browser_connect.py",
+   "function": "is_browser_debug_ready",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/codex_runtime_plugin_migration.py",
+   "function": "_query_codex_plugins",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/copilot_auth.py",
+   "function": "copilot_device_code_login",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/copilot_auth.py",
+   "function": "exchange_copilot_token",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/dashboard_auth/routes.py",
+   "function": "api_auth_ws_ticket",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/dashboard_auth/routes.py",
+   "function": "auth_logout",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/dashboard_auth/routes.py",
+   "function": "auth_native_refresh",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/dashboard_auth/routes.py",
+   "function": "auth_native_token",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/dashboard_auth/routes.py",
+   "function": "auth_password_login",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/dashboard_register.py",
+   "function": "_register_self_hosted_client",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/debug.py",
+   "function": "_upload_dpaste_com",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/debug.py",
+   "function": "_upload_paste_rs",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/debug.py",
+   "function": "delete_paste",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/diagnostics_upload.py",
+   "function": "put_bundle",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/diagnostics_upload.py",
+   "function": "request_upload_url",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/dingtalk_auth.py",
+   "function": "_api_post",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/doctor.py",
+   "function": "run_doctor._probe_bedrock",
+   "pattern": "boto3.client",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/gateway_enroll.py",
+   "function": "_post_enroll",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/memory_oauth.py",
+   "function": "start_memory_oauth",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/model_catalog.py",
+   "function": "_fetch_manifest",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/models.py",
+   "function": "_fetch_ai_gateway_models",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/models.py",
+   "function": "fetch_ai_gateway_models",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/models.py",
+   "function": "fetch_ai_gateway_pricing",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/models.py",
+   "function": "ollama_model_supports_thinking",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/models.py",
+   "function": "probe_opencode_free_execution",
+   "pattern": "unsupported_transport_scope",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_unsupported"
+  },
+  {
+   "file": "hermes_cli/models.py",
+   "function": "probe_opencode_free_execution",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_unsupported"
+  },
+  {
+   "file": "hermes_cli/nous_account.py",
+   "function": "_fetch_nous_account_info",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/nous_billing.py",
+   "function": "_request",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/proxy/server.py",
+   "function": "create_app.handle_proxy._send_upstream",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_unsupported"
+  },
+  {
+   "file": "hermes_cli/proxy/server.py",
+   "function": "create_app.handle_proxy._send_upstream",
+   "pattern": "unsupported_transport_scope",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_unsupported"
+  },
+  {
+   "file": "hermes_cli/security_audit.py",
+   "function": "_http_get_json",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/security_audit.py",
+   "function": "_http_post_json",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/skills_hub.py",
+   "function": "_github_publish",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/subcommands/peer.py",
+   "function": "_request",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/telegram_managed_bot.py",
+   "function": "create_pairing",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/tools_config.py",
+   "function": "_cua_release_endpoint_reachable",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/cron.py",
+   "function": "create_cron_job",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/cron.py",
+   "function": "cron_fire_webhook",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/cron.py",
+   "function": "instantiate_blueprint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/cron.py",
+   "function": "pause_cron_job",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/cron.py",
+   "function": "resume_cron_job",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/cron.py",
+   "function": "trigger_cron_job",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/git.py",
+   "function": "git_branch_switch_route",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/git.py",
+   "function": "git_commit_route",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/git.py",
+   "function": "git_create_pr_route",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/git.py",
+   "function": "git_pr_list_route",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/git.py",
+   "function": "git_push_route",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/git.py",
+   "function": "git_revert_route",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/git.py",
+   "function": "git_stage_route",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/git.py",
+   "function": "git_unstage_route",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/git.py",
+   "function": "git_worktree_add_route",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/git.py",
+   "function": "git_worktree_remove_route",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/mcp.py",
+   "function": "add_mcp_server",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/mcp.py",
+   "function": "auth_mcp_server",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/mcp.py",
+   "function": "install_mcp_catalog_entry",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/mcp.py",
+   "function": "test_mcp_server",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/profiles.py",
+   "function": "create_profile_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/profiles.py",
+   "function": "describe_profile_auto_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/profiles.py",
+   "function": "export_profile_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/profiles.py",
+   "function": "import_profile_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/profiles.py",
+   "function": "open_profile_terminal_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/profiles.py",
+   "function": "post_profiles_sessions_pull_requests",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/profiles.py",
+   "function": "set_active_profile_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/sessions.py",
+   "function": "backfill_session_owner_profiles",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/sessions.py",
+   "function": "bulk_delete_sessions_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/sessions.py",
+   "function": "import_sessions_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/sessions.py",
+   "function": "prune_sessions_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/skills.py",
+   "function": "create_skill",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/skills.py",
+   "function": "install_skill_hub",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/skills.py",
+   "function": "uninstall_skill_hub",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/skills.py",
+   "function": "update_skills_hub",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/tools.py",
+   "function": "grant_computer_use_permissions",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_routers/tools.py",
+   "function": "run_toolset_post_setup",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "_codex_full_login_worker",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "_forward_cron_fire_to_gateway",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "_probe_gateway_health",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "_read_session_import_body",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "_submit_anthropic_pkce",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "_telegram_onboarding_request_sync",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "activate_custom_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "add_credential_pool_entry",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "apply_telegram_onboarding",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "apply_whatsapp_onboarding",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "approve_pairing",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "browser_bootstrap",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "browser_bootstrap",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "clear_pending_pairing",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "create_hook",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "create_managed_directory",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "create_webhook",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "enable_webhooks",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "fs_write_text",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "gateway_drain",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "get_elevenlabs_voices._fetch",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "post_agent_plugin_disable",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "post_agent_plugin_enable",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "post_agent_plugin_install",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "post_agent_plugin_update",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "post_plugin_visibility",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "prune_checkpoints",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "reset_memory",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "restart_gateway",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "reveal_env_var",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "revoke_pairing",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "run_backup",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "run_config_migrate",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "run_curator",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "run_debug_share_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "run_doctor",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "run_dump",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "run_import",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "run_import_upload",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "run_prompt_size",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "run_security_audit",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "set_model_assignment",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "setup_memory_provider",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "speak_stream_ws._produce",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "speak_text",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "start_gateway",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "start_oauth_login",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "start_telegram_onboarding",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "start_whatsapp_onboarding",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "stop_gateway",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "submit_oauth_code",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "test_messaging_platform",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "transcribe_audio_upload",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "update_hermes",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "upload_chat_image",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "upload_managed_file",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "upload_managed_file_stream",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "upsert_custom_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "validate_custom_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "function": "validate_provider_credential",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_cli/webhook.py",
+   "function": "_cmd_test",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "hermes_constants.py",
+   "function": "_heal_managed_node_windows",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "mini_swe_runner.py",
+   "function": "MiniSWERunner.__init__",
+   "pattern": "OpenAI",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "mini_swe_runner.py",
+   "function": "MiniSWERunner.run_task",
+   "pattern": "chat.completions.create",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "route_allowlist_other_wire"
+  },
+  {
+   "file": "optional-skills/blockchain/evm/scripts/evm_client.py",
+   "function": "_http_get",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/blockchain/evm/scripts/evm_client.py",
+   "function": "_http_post",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/blockchain/hyperliquid/scripts/hyperliquid_client.py",
+   "function": "_post_info",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/blockchain/solana/scripts/solana_client.py",
+   "function": "_http_get_json",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/blockchain/solana/scripts/solana_client.py",
+   "function": "_rpc_call",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/blockchain/solana/scripts/solana_client.py",
+   "function": "rpc_batch",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/creative/meme-generation/scripts/generate_meme.py",
+   "function": "_fetch_url",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/devops/watchers/scripts/watch_github.py",
+   "function": "main",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/devops/watchers/scripts/watch_http_json.py",
+   "function": "main",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/devops/watchers/scripts/watch_rss.py",
+   "function": "main",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/finance/polymarket/scripts/polymarket.py",
+   "function": "_get",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/health/fitness-nutrition/scripts/nutrition_search.py",
+   "function": "search",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/mcp/fastmcp/templates/api_wrapper.py",
+   "function": "_request",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/mcp/mcp-oauth-remote-gateway/scripts/diagnose-oauth-mcp.py",
+   "function": "_get_json",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/mcp/mcp-oauth-remote-gateway/scripts/diagnose-oauth-mcp.py",
+   "function": "_post",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/productivity/telephony/scripts/telephony.py",
+   "function": "_json_request",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/research/darwinian-evolver/scripts/parrot_openrouter.py",
+   "function": "_client",
+   "pattern": "OpenAI",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "optional-skills/research/darwinian-evolver/scripts/parrot_openrouter.py",
+   "function": "_prompt_llm",
+   "pattern": "chat.completions.create",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "optional-skills/research/darwinian-evolver/templates/custom_problem_template.py",
+   "function": "_client",
+   "pattern": "OpenAI",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "optional-skills/research/darwinian-evolver/templates/custom_problem_template.py",
+   "function": "_prompt_llm",
+   "pattern": "chat.completions.create",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "optional-skills/research/domain-intel/scripts/domain_intel.py",
+   "function": "check_available",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/research/domain-intel/scripts/domain_intel.py",
+   "function": "dns_records",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/research/domain-intel/scripts/domain_intel.py",
+   "function": "subdomains",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/research/drug-discovery/scripts/chembl_target.py",
+   "function": "get",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/research/drug-discovery/scripts/ro5_screen.py",
+   "function": "fetch",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/research/osint-investigation/scripts/_http.py",
+   "function": "get",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/research/osint-investigation/scripts/fetch_icij_offshore.py",
+   "function": "_download",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/research/osint-investigation/scripts/fetch_usaspending.py",
+   "function": "_post",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/security/godmode/scripts/auto_jailbreak.py",
+   "function": "_test_query",
+   "pattern": "chat.completions.create",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "optional-skills/security/godmode/scripts/auto_jailbreak.py",
+   "function": "auto_jailbreak",
+   "pattern": "OpenAI",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "optional-skills/security/godmode/scripts/godmode_race.py",
+   "function": "_query_model",
+   "pattern": "chat.completions.create",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "optional-skills/security/godmode/scripts/godmode_race.py",
+   "function": "race_godmode_classic",
+   "pattern": "OpenAI",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "optional-skills/security/godmode/scripts/godmode_race.py",
+   "function": "race_models",
+   "pattern": "OpenAI",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "optional-skills/security/unbroker/scripts/badbool.py",
+   "function": "fetch",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/security/unbroker/scripts/cdp.py",
+   "function": "_http_get",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/security/unbroker/scripts/pdd.py",
+   "function": "cmd_send_email",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/security/unbroker/scripts/registry.py",
+   "function": "fetch",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "optional-skills/security/unbroker/scripts/scan.py",
+   "function": "fetch",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/browser/browser_use/provider.py",
+   "function": "BrowserUseBrowserProvider.create_session",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/browser/browserbase/provider.py",
+   "function": "BrowserbaseBrowserProvider.close_session",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/browser/browserbase/provider.py",
+   "function": "BrowserbaseBrowserProvider.create_session",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/browser/browserbase/provider.py",
+   "function": "BrowserbaseBrowserProvider.emergency_cleanup",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/browser/firecrawl/provider.py",
+   "function": "FirecrawlBrowserProvider.create_session",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/cron_providers/chronos/_nas_client.py",
+   "function": "NasCronClient._post",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/dashboard_auth/nous/__init__.py",
+   "function": "NousDashboardAuthProvider.complete_login",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/dashboard_auth/nous/__init__.py",
+   "function": "NousDashboardAuthProvider.refresh_session",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/dashboard_auth/self_hosted/__init__.py",
+   "function": "SelfHostedOIDCProvider._exchange",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/dashboard_auth/self_hosted/__init__.py",
+   "function": "SelfHostedOIDCProvider.revoke_session",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/google_meet/node/client.py",
+   "function": "NodeClient._rpc",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/google_meet/node/server.py",
+   "function": "NodeServer.serve._handler",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/google_meet/realtime/openai_client.py",
+   "function": "RealtimeSession._send_json",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "plugins/hermes-achievements/dashboard/plugin_api.py",
+   "function": "rescan",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/hermes-achievements/dashboard/plugin_api.py",
+   "function": "reset_state",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/image_gen/deepinfra/__init__.py",
+   "function": "DeepInfraImageGenProvider.generate",
+   "pattern": "OpenAI",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "plugins/image_gen/krea/__init__.py",
+   "function": "KreaImageGenProvider.generate",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "plugins/image_gen/krea/__init__.py",
+   "function": "_enhance_image",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "plugins/image_gen/openai-codex/__init__.py",
+   "function": "_collect_image_b64",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "plugins/image_gen/openai/__init__.py",
+   "function": "OpenAIImageGenProvider.generate",
+   "pattern": "OpenAI",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "plugins/image_gen/openrouter/__init__.py",
+   "function": "OpenRouterCompatImageProvider._generate_via_image_api",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "plugins/image_gen/openrouter/__init__.py",
+   "function": "OpenRouterCompatImageProvider.generate",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "plugins/image_gen/xai/__init__.py",
+   "function": "XAIImageGenProvider.generate",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "plugins/kanban/dashboard/plugin_api.py",
+   "function": "add_comment",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/kanban/dashboard/plugin_api.py",
+   "function": "add_link",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/kanban/dashboard/plugin_api.py",
+   "function": "auto_describe_profile",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/kanban/dashboard/plugin_api.py",
+   "function": "bulk_update",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/kanban/dashboard/plugin_api.py",
+   "function": "create_board_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/kanban/dashboard/plugin_api.py",
+   "function": "create_task",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/kanban/dashboard/plugin_api.py",
+   "function": "decompose_task_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/kanban/dashboard/plugin_api.py",
+   "function": "dispatch",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/kanban/dashboard/plugin_api.py",
+   "function": "estimate_task_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/kanban/dashboard/plugin_api.py",
+   "function": "estimate_text_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/kanban/dashboard/plugin_api.py",
+   "function": "reassign_task_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/kanban/dashboard/plugin_api.py",
+   "function": "reclaim_task_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/kanban/dashboard/plugin_api.py",
+   "function": "specify_task_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/kanban/dashboard/plugin_api.py",
+   "function": "subscribe_home",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/kanban/dashboard/plugin_api.py",
+   "function": "switch_board",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/kanban/dashboard/plugin_api.py",
+   "function": "terminate_run_endpoint",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/kanban/dashboard/plugin_api.py",
+   "function": "upload_task_attachment",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/hindsight/__init__.py",
+   "function": "_fetch_hindsight_api_version",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/hindsight/templates.py",
+   "function": "_get_json",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/honcho/oauth.py",
+   "function": "_http_post_form",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/honcho/oauth.py",
+   "function": "_http_post_form_status",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/mem0/_backend.py",
+   "function": "SelfHostedBackend._json",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/mem0/_setup.py",
+   "function": "_check_ollama",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/mem0/_setup.py",
+   "function": "_check_selfhosted_server",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/mem0/_setup.py",
+   "function": "_ollama_has_model",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/mem0/_setup.py",
+   "function": "_run_connectivity_checks",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/openviking/__init__.py",
+   "function": "OpenVikingMemoryProvider._commit_session",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/openviking/__init__.py",
+   "function": "OpenVikingMemoryProvider._post_prefetch_search",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/openviking/__init__.py",
+   "function": "OpenVikingMemoryProvider._post_session_turn",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/openviking/__init__.py",
+   "function": "OpenVikingMemoryProvider._tool_add_resource",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/openviking/__init__.py",
+   "function": "OpenVikingMemoryProvider._tool_remember",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/openviking/__init__.py",
+   "function": "OpenVikingMemoryProvider._tool_search",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/openviking/__init__.py",
+   "function": "OpenVikingMemoryProvider.on_memory_write._write",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/openviking/__init__.py",
+   "function": "OpenVikingMemoryProvider.sync_turn._sync._post_turn",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/openviking/__init__.py",
+   "function": "OpenVikingMemoryProvider.sync_turn._sync._post_unsent_messages_individually",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/openviking/__init__.py",
+   "function": "_VikingClient._send_with_trusted_identity_retry",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/openviking/__init__.py",
+   "function": "_VikingClient.post",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/openviking/__init__.py",
+   "function": "_VikingClient.upload_temp_file._send",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/retaindb/__init__.py",
+   "function": "_Client.add_memory",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/retaindb/__init__.py",
+   "function": "_Client.ask_user",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/retaindb/__init__.py",
+   "function": "_Client.delete_file",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/retaindb/__init__.py",
+   "function": "_Client.delete_memory",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/retaindb/__init__.py",
+   "function": "_Client.get_agent_model",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/retaindb/__init__.py",
+   "function": "_Client.get_file",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/retaindb/__init__.py",
+   "function": "_Client.get_profile",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/retaindb/__init__.py",
+   "function": "_Client.ingest_file",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/retaindb/__init__.py",
+   "function": "_Client.ingest_session",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/retaindb/__init__.py",
+   "function": "_Client.list_files",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/retaindb/__init__.py",
+   "function": "_Client.query_context",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/retaindb/__init__.py",
+   "function": "_Client.request",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/retaindb/__init__.py",
+   "function": "_Client.search",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/retaindb/__init__.py",
+   "function": "_Client.seed_agent_identity",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/retaindb/__init__.py",
+   "function": "_Client.upload_file",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/memory/supermemory/__init__.py",
+   "function": "_SupermemoryClient.ingest_conversation",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/model-providers/commandcode/__init__.py",
+   "function": "_fetch_commandcode_models",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/a2a/adapter.py",
+   "function": "A2AAdapter._send_push_notification",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/a2a/tools.py",
+   "function": "_http_get_json",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/a2a/tools.py",
+   "function": "_http_post_json",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/buzz/adapter.py",
+   "function": "BuzzAdapter._authenticate_websocket",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/buzz/adapter.py",
+   "function": "BuzzAdapter._send_channel_subscription",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/buzz/adapter.py",
+   "function": "BuzzAdapter._subscribe_websocket",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/buzz/adapter.py",
+   "function": "BuzzAdapter.send_image",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/dingtalk/adapter.py",
+   "function": "DingTalkAdapter.send",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/dingtalk/adapter.py",
+   "function": "DingTalkAdapter.send_image",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/dingtalk/adapter.py",
+   "function": "_standalone_send",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter._auto_create_thread",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter._create_thread",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter._edit_overflow_split",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter._handle_message",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter._handle_thread_create_slash",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter._notify_unauthorized_slash",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter._send_file_attachment",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter._send_to_forum",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter._voice_timeout_handler",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter.create_handoff_thread",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter.send",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter.send_animation",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter.send_choice_picker",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter.send_clarify",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter.send_exec_approval",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter.send_image",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter.send_model_picker",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter.send_multiple_images",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter.send_slash_confirm",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter.send_typing._typing_loop",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter.send_update_prompt",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter.send_voice",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "DiscordAdapter.send_voice",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "_define_discord_view_classes.SlashConfirmView._resolve",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/discord/adapter.py",
+   "function": "_standalone_send",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/email/adapter.py",
+   "function": "EmailAdapter.send_image",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/feishu/adapter.py",
+   "function": "FeishuAdapter._resolve_approval",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/feishu/adapter.py",
+   "function": "_post_registration",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/feishu/adapter.py",
+   "function": "_probe_bot_http",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/feishu/adapter.py",
+   "function": "_probe_bot_sdk",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/feishu/adapter.py",
+   "function": "_standalone_send",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/google_chat/adapter.py",
+   "function": "_standalone_send",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/google_chat/oauth.py",
+   "function": "revoke",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/homeassistant/adapter.py",
+   "function": "HomeAssistantAdapter.send",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/homeassistant/adapter.py",
+   "function": "_standalone_send",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/line/adapter.py",
+   "function": "_LineClient.loading",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/line/adapter.py",
+   "function": "_LineClient.push",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/line/adapter.py",
+   "function": "_LineClient.reply",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/matrix/adapter.py",
+   "function": "MatrixAdapter._download_external_media_with_cap",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/matrix/adapter.py",
+   "function": "MatrixAdapter._on_reaction",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/matrix/adapter.py",
+   "function": "MatrixAdapter._send_invalid_reaction_feedback",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/matrix/adapter.py",
+   "function": "MatrixAdapter._send_local_file",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/matrix/adapter.py",
+   "function": "MatrixAdapter._verify_device_keys_on_server",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/matrix/adapter.py",
+   "function": "MatrixAdapter.send_choice_picker",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/matrix/adapter.py",
+   "function": "MatrixAdapter.send_exec_approval",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/matrix/adapter.py",
+   "function": "MatrixAdapter.send_image",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/matrix/adapter.py",
+   "function": "MatrixAdapter.send_model_picker",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/mattermost/adapter.py",
+   "function": "MattermostAdapter._api_post",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/mattermost/adapter.py",
+   "function": "MattermostAdapter._send_url_as_file",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/mattermost/adapter.py",
+   "function": "MattermostAdapter._upload_file",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/mattermost/adapter.py",
+   "function": "_standalone_send",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/ntfy/adapter.py",
+   "function": "NtfyAdapter._consume_stream",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/ntfy/adapter.py",
+   "function": "NtfyAdapter.send",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/ntfy/adapter.py",
+   "function": "_standalone_send",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/photon/adapter.py",
+   "function": "PhotonAdapter._inbound_loop",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/photon/adapter.py",
+   "function": "PhotonAdapter._probe_once",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/photon/adapter.py",
+   "function": "PhotonAdapter._reap_stale_sidecar",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/photon/adapter.py",
+   "function": "PhotonAdapter._send_with_retry",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/photon/adapter.py",
+   "function": "PhotonAdapter._sidecar_call",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/photon/adapter.py",
+   "function": "PhotonAdapter._start_sidecar",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/photon/adapter.py",
+   "function": "PhotonAdapter._stop_sidecar",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/photon/adapter.py",
+   "function": "_standalone_send",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/photon/auth.py",
+   "function": "add_line",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/photon/auth.py",
+   "function": "create_project",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/photon/auth.py",
+   "function": "create_user",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/photon/auth.py",
+   "function": "poll_for_token",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/photon/auth.py",
+   "function": "regenerate_project_secret",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/photon/auth.py",
+   "function": "request_device_code",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/simplex/adapter.py",
+   "function": "SimplexAdapter._send_command",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/simplex/adapter.py",
+   "function": "SimplexAdapter._send_ws",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/simplex/adapter.py",
+   "function": "_standalone_send",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/slack/adapter.py",
+   "function": "SlackAdapter._send_slash_ephemeral",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/slack/adapter.py",
+   "function": "SlackAdapter.send_document",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/slack/adapter.py",
+   "function": "SlackAdapter.send_image",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/slack/adapter.py",
+   "function": "SlackAdapter.send_image_file",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/slack/adapter.py",
+   "function": "SlackAdapter.send_or_update_status",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/slack/adapter.py",
+   "function": "SlackAdapter.send_video",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/slack/adapter.py",
+   "function": "_resolve_slack_user_dm",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/slack/adapter.py",
+   "function": "_standalone_send",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/sms/adapter.py",
+   "function": "SmsAdapter.send",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/sms/adapter.py",
+   "function": "_standalone_send",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/teams/adapter.py",
+   "function": "TeamsAdapter._send_card",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/teams/adapter.py",
+   "function": "TeamsAdapter._send_media_attachment",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/teams/adapter.py",
+   "function": "TeamsAdapter.send",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/teams/adapter.py",
+   "function": "TeamsAdapter.send_typing",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/teams/adapter.py",
+   "function": "TeamsSummaryWriter._write_summary_via_incoming_webhook",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/teams/adapter.py",
+   "function": "_standalone_send",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/telegram/adapter.py",
+   "function": "TelegramAdapter.connect",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/telegram/adapter.py",
+   "function": "TelegramAdapter.send",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/telegram/adapter.py",
+   "function": "TelegramAdapter.send_or_update_status",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/wecom/adapter.py",
+   "function": "WeComAdapter._download_remote_bytes",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/wecom/adapter.py",
+   "function": "WeComAdapter._send_followup_markdown",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/wecom/adapter.py",
+   "function": "WeComAdapter.send_image",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/wecom/adapter.py",
+   "function": "_standalone_send",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/wecom/adapter.py",
+   "function": "qr_scan_for_bot_info",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/wecom/callback_adapter.py",
+   "function": "WecomCallbackAdapter.send",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/whatsapp/adapter.py",
+   "function": "WhatsAppAdapter._send_media_to_bridge",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/whatsapp/adapter.py",
+   "function": "WhatsAppAdapter._send_read_receipt",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/whatsapp/adapter.py",
+   "function": "WhatsAppAdapter.edit_message",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/whatsapp/adapter.py",
+   "function": "WhatsAppAdapter.send",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/whatsapp/adapter.py",
+   "function": "WhatsAppAdapter.send_location",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/whatsapp/adapter.py",
+   "function": "WhatsAppAdapter.send_poll",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/whatsapp/adapter.py",
+   "function": "WhatsAppAdapter.send_typing",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/platforms/whatsapp/adapter.py",
+   "function": "_standalone_send",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.add_playlist_items",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.add_to_queue",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.create_playlist",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.get_album",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.get_album_tracks",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.get_currently_playing",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.get_devices",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.get_my_playlists",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.get_playback_state",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.get_playlist",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.get_queue",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.get_recently_played",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.get_saved_albums",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.get_saved_tracks",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.library_contains",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.pause_playback",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.remove_playlist_items",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.remove_saved_albums",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.remove_saved_tracks",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.request",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.save_library_items",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.search",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.seek",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.set_repeat",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.set_shuffle",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.set_volume",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.skip_next",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.skip_previous",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.start_playback",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.transfer_playback",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/spotify/client.py",
+   "function": "SpotifyClient.update_playlist_details",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/teams_pipeline/pipeline.py",
+   "function": "LinearWriter.write_summary",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/teams_pipeline/pipeline.py",
+   "function": "NotionWriter.write_summary",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/video_gen/xai/__init__.py",
+   "function": "_submit",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "plugins/web/firecrawl/provider.py",
+   "function": "_KeylessFirecrawlClient._post",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/web/keenable/provider.py",
+   "function": "KeenableWebSearchProvider.search",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/web/keyless_mcp.py",
+   "function": "_tavily_keyless_post",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/web/keyless_mcp.py",
+   "function": "keenable_search_keyless",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/web/keyless_mcp.py",
+   "function": "mcp_call",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/web/tavily/provider.py",
+   "function": "_tavily_request",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "plugins/web/xai/provider.py",
+   "function": "XAIWebSearchProvider.search",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "out_of_process_surface",
+   "reason": "out_of_process_inference"
+  },
+  {
+   "file": "tools/browser_camofox.py",
+   "function": "_ensure_tab",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/browser_camofox.py",
+   "function": "_post",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/browser_cdp_tool.py",
+   "function": "_cdp_call",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/browser_supervisor.py",
+   "function": "CDPSupervisor._cdp",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/discord_tool.py",
+   "function": "_discord_request",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/environments/managed_modal.py",
+   "function": "ManagedModalEnvironment._request",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/feishu_doc_tool.py",
+   "function": "_handle_feishu_doc_read",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/feishu_drive_tool.py",
+   "function": "_do_request",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/graph_browser_operation.py",
+   "function": "GraphBrowserOperation._cdp_call",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/graph_browser_operation.py",
+   "function": "GraphBrowserOperation._page_ws",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/graph_browser_operation.py",
+   "function": "GraphBrowserOperation.open_context",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/homeassistant_tool.py",
+   "function": "_async_call_service",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/kanban_tools.py",
+   "function": "_download_url_with_cap",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/managed_tool_gateway.py",
+   "function": "build_managed_media_uploader.upload",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/mcp_oauth_manager.py",
+   "function": "_make_hermes_provider_class.HermesMCPOAuthProvider._prefetch_oauth_metadata",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/mcp_tool.py",
+   "function": "MCPServerTask._preflight_content_type",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/microsoft_graph_auth.py",
+   "function": "MicrosoftGraphTokenProvider._fetch_access_token",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/microsoft_graph_client.py",
+   "function": "MicrosoftGraphClient._request",
+   "pattern": "request",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/microsoft_graph_client.py",
+   "function": "MicrosoftGraphClient.download_to_file",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/osv_check.py",
+   "function": "_query_osv",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/send_message_tool.py",
+   "function": "_matrix_send_core",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/send_message_tool.py",
+   "function": "_resolve_slack_user_target.post_api",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/send_message_tool.py",
+   "function": "_send_bluebubbles",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/send_message_tool.py",
+   "function": "_send_qqbot",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/send_message_tool.py",
+   "function": "_send_signal._post",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/send_message_tool.py",
+   "function": "_send_signal._send_inline_notice",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/send_message_tool.py",
+   "function": "_send_via_adapter",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/skills_hub.py",
+   "function": "GitHubAuth._try_github_app",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/skills_sync_client.py",
+   "function": "SyncClient.cas_ref",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/skills_sync_client.py",
+   "function": "SyncClient.put_objects",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/tirith_security.py",
+   "function": "_download_file",
+   "pattern": "urlopen",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/transcription_tools.py",
+   "function": "_transcribe_elevenlabs",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/transcription_tools.py",
+   "function": "_transcribe_groq",
+   "pattern": "OpenAI",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/transcription_tools.py",
+   "function": "_transcribe_openai",
+   "pattern": "OpenAI",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/transcription_tools.py",
+   "function": "_transcribe_xai._post_transcription",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/tts_streaming.py",
+   "function": "GeminiStreamer.stream._sse_chunks",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/tts_streaming.py",
+   "function": "OpenAIStreamer.stream",
+   "pattern": "OpenAI",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/tts_streaming.py",
+   "function": "XAIStreamer._async_frames",
+   "pattern": "send",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/tts_tool.py",
+   "function": "_generate_gemini_tts",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/tts_tool.py",
+   "function": "_generate_minimax_tts",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/tts_tool.py",
+   "function": "_generate_openai_tts",
+   "pattern": "OpenAI",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/tts_tool.py",
+   "function": "_generate_xai_tts",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/tts_tool.py",
+   "function": "stream_tts_to_speaker._enqueue_audio",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/vision_tools.py",
+   "function": "_stream_download_to_file",
+   "pattern": "stream",
+   "disposition": "DENY",
+   "mechanism": "not_inference_surface",
+   "reason": "not_inference_surface"
+  },
+  {
+   "file": "tools/x_search_tool.py",
+   "function": "x_search_tool",
+   "pattern": "post",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_unsupported"
+  },
+  {
+   "file": "tools/x_search_tool.py",
+   "function": "x_search_tool",
+   "pattern": "unsupported_transport_scope",
+   "disposition": "DENY",
+   "mechanism": "scope_guard",
+   "reason": "scope_guard_unsupported"
+  },
+  {
+   "file": "trajectory_compressor.py",
+   "function": "TrajectoryCompressor._generate_summary",
+   "pattern": "chat.completions.create",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "aux_disabled_first_campaign"
+  },
+  {
+   "file": "trajectory_compressor.py",
+   "function": "TrajectoryCompressor._generate_summary_async",
+   "pattern": "chat.completions.create",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "aux_disabled_first_campaign"
+  },
+  {
+   "file": "trajectory_compressor.py",
+   "function": "TrajectoryCompressor._get_async_client",
+   "pattern": "AsyncOpenAI",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "aux_disabled_first_campaign"
+  },
+  {
+   "file": "trajectory_compressor.py",
+   "function": "TrajectoryCompressor._init_summarizer",
+   "pattern": "OpenAI",
+   "disposition": "DENY",
+   "mechanism": "route_allowlist",
+   "reason": "aux_disabled_first_campaign"
+  }
+ ]
+}

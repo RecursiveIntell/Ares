@@ -93,12 +93,28 @@ def test_governor_observe_mode_does_not_deny_a_missing_record():
     assert governor(payload=_observation(), dispatch_phase="physical_send") is None
 
 
-def test_governor_ignores_non_physical_phases_and_missing_execution_id(db):
+def test_governor_ignores_non_physical_phases(db):
     governor = DispatchGovernor(store_factory=lambda: db, mode="enforce")
     assert governor(payload=_observation(), dispatch_phase="sdk_invocation") is None
+
+
+def test_governor_enforce_denies_a_physical_send_with_no_execution_id(db):
+    # P6/S5: previously pinned as allow (fail-open); enforce must fail closed.
+    governor = DispatchGovernor(store_factory=lambda: db, mode="enforce")
+    no_id = dict(_observation())
+    no_id.pop("execution_id")
+    with pytest.raises(EgressDispatchDenied) as error:
+        governor(payload=no_id, dispatch_phase="physical_send")
+    assert error.value.code == "DISPATCH_EXECUTION_ID_MISSING"
+    assert db.read_execution_record("turn:api:1:0").state == "materialized"
+
+
+def test_governor_observe_allows_a_physical_send_with_no_execution_id(db):
+    governor = DispatchGovernor(store_factory=lambda: db, mode="observe")
     no_id = dict(_observation())
     no_id.pop("execution_id")
     assert governor(payload=no_id, dispatch_phase="physical_send") is None
+    assert db.read_execution_record("turn:api:1:0").state == "materialized"
 
 
 def test_governor_does_not_transition_a_terminal_record(db):

@@ -327,7 +327,17 @@ def unsupported_transport_scope(transport):
     Native enforce consumers must reject unsupported_transport before invoking
     opaque Rust or threaded adapters. Independently reject any supplied lease,
     including a lease supplied later at an orphanable worker's physical seam.
+
+    In campaign required mode (P6/S5) this scope is denied unconditionally,
+    before any dispatch ticket exists: an unsupported transport has no bounded
+    cancellation owner, so it can never be admitted whether or not a lease is
+    present. Outside required mode the behaviour above is unchanged.
     """
+    if campaign_egress.required():
+        raise EgressDispatchDenied(
+            "UNSUPPORTED_TRANSPORT",
+            "unsupported transport is denied in campaign required mode",
+        )
     tickets = begin_llm_dispatch(
         {
             "schema": "ares.unsupported-send/v1",
