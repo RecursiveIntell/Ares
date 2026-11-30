@@ -37,6 +37,7 @@ import socket
 import stat
 import struct
 import threading
+import time
 import zlib
 from typing import Any, Mapping
 from urllib.parse import urlsplit
@@ -89,16 +90,36 @@ ALLOWED_BLOCK_TYPES = frozenset(
     {"text", "tool_use", "tool_result", "image", "thinking", "redacted_thinking"}
 )
 
+# Response ``contract`` tags of the daemon's closed wire shapes
+# (recursive-agent-daemon/src/campaign_wire.rs). A reply without the exact tag
+# for its verb is a denial.
+CONTRACTS = {
+    "inference_reserve": "recursive-agent.campaign-inference/reserve/v1",
+    "inference_begin": "recursive-agent.campaign-inference/begin/v1",
+    "inference_settle": "recursive-agent.campaign-inference/settle/v1",
+    "inference_readback": "recursive-agent.campaign-inference/readback/v1",
+}
+# The daemon's typed reply when its single connection slot is still held by the
+# previous peer; the request was NOT read, so a fresh connection may retry.
+CAPACITY_DENIAL = {
+    "schema": REQUEST_SCHEMA, "protocol_version": PROTOCOL_VERSION, "error": "daemon at capacity",
+}
+
 WIRE_ERROR_CODES = frozenset(
     {
         "owner_not_configured", "exhausted", "wrong_route", "request_mismatch",
         "already_dispatched", "stale_lease", "funding_not_current",
         "unknown_outcome", "settlement_conflict", "malformed",
         "unsupported_version", "stale_generation", "runtime_error",
+        # Daemon denials (campaign_inference_service.rs CampaignInferenceDenialV1)
+        # that a conformance run against the real daemon showed were missing.
+        "bounds_exceeded", "owner_error",
     }
 )
 
-_REF = re.compile(r"[A-Za-z0-9._:@/+=-]{1,256}")
+# Same alphabet and bound as the owner (campaign_inference_service.rs screen_ref):
+# a ref the daemon would call malformed is refused here, before any frame is sent.
+_REF = re.compile(r"[A-Za-z0-9._:/-]{1,128}")
 _CREDENTIAL_MARKERS = ("sk-ant", "bearer", "eyj", "authorization", "api-key", "api_key")
 _MAX_INT = 2**53 - 1
 _MAX_RESPONSE_CAPTURE = 8 * 1024 * 1024
@@ -167,9 +188,15 @@ def _deny(code: str, message: str = "campaign egress owner denied the send") -> 
 # --------------------------------------------------------------------------
 
 def request_digest(body: bytes) -> str:
+    """Bare lowercase 64-hex blake3 of the exact body (the owner's one spelling)."""
     from blake3 import blake3
 
-    return "blake3:" + blake3(body).hexdigest()
+    return blake3(body).hexdigest()
+
+
+def _wire_digest(value: str) -> str:
+    """The owner compares digests as bare 64-hex strings; strip a ``sha256:`` tag."""
+    return value[7:] if type(value) is str and value.startswith("sha256:") else value
 
 
 def derive_attempt_key(call_ref: str) -> str:
@@ -438,6 +465,24 @@ class _OwnerClient:
             result.extend(chunk)
         return bytes(result)
 
+    def _exchange(self, payload: bytes) -> bytes:
+        """One request/reply on a fresh connection; returns the raw reply frame.
+
+        A send failure still tries to read the reply: a daemon whose single slot
+        is held answers ``daemon at capacity`` and closes before it reads us.
+        """
+        stream = self._connect()
+        with stream:
+            with contextlib.suppress(OSError):
+                stream.sendall(struct.pack(">I", len(payload)) + payload)
+            try:
+                length = struct.unpack(">I", self._recv_exact(stream, 4))[0]
+                if not 0 < length <= MAX_FRAME_BYTES:
+                    raise CampaignOwnerError("OWNER_REPLY_INVALID", sent=True)
+                return self._recv_exact(stream, length)
+            except OSError:
+                raise CampaignOwnerError("OWNER_ACK_UNKNOWN", sent=True) from None
+
     def call(self, kind: str, fields: dict) -> dict:
         request_id = "ares:" + secrets.token_hex(16)
         frame = {"schema": REQUEST_SCHEMA, "protocol_version": PROTOCOL_VERSION,
@@ -446,26 +491,21 @@ class _OwnerClient:
                              ensure_ascii=True, allow_nan=False).encode("utf-8")
         if len(payload) > MAX_FRAME_BYTES:
             raise CampaignOwnerError("OWNER_REQUEST_TOO_LARGE", sent=False)
-        stream = self._connect()
-        try:
-            with stream:
-                try:
-                    stream.sendall(struct.pack(">I", len(payload)) + payload)
-                except OSError:
-                    raise CampaignOwnerError("OWNER_ACK_UNKNOWN", sent=True) from None
-                try:
-                    length = struct.unpack(">I", self._recv_exact(stream, 4))[0]
-                    if not 0 < length <= MAX_FRAME_BYTES:
-                        raise CampaignOwnerError("OWNER_REPLY_INVALID", sent=True)
-                    raw = self._recv_exact(stream, length)
-                except OSError:
-                    raise CampaignOwnerError("OWNER_ACK_UNKNOWN", sent=True) from None
-        except CampaignOwnerError:
-            raise
-        try:
-            reply = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs, parse_constant=_nonfinite)
-        except (ValueError, UnicodeError, RecursionError):
-            raise CampaignOwnerError("OWNER_REPLY_INVALID", sent=True) from None
+        deadline = time.monotonic() + self._timeout
+        while True:
+            raw = self._exchange(payload)
+            try:
+                reply = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs, parse_constant=_nonfinite)
+            except (ValueError, UnicodeError, RecursionError):
+                raise CampaignOwnerError("OWNER_REPLY_INVALID", sent=True) from None
+            # Reconnect-retry ONLY on the exact typed capacity denial: the daemon
+            # serves one connection at a time and frees the slot shortly after the
+            # previous peer disconnects. It never read this request, so no state
+            # changed. Every other reply (including any other denial) is final.
+            if reply == CAPACITY_DENIAL and time.monotonic() < deadline:
+                time.sleep(0.01)
+                continue
+            break
         logger.debug("campaign owner verb=%s replied", kind)
         return self._validate(kind, request_id, reply)
 
@@ -486,7 +526,7 @@ class _OwnerClient:
             logger.debug("campaign owner verb=%s refused code=%s", kind, error["code"])
             raise CampaignOwnerError(error["code"].upper(), sent=True)
         keys, check = _VERBS[kind][1]
-        if set(reply) != {"request_id"} | keys:
+        if set(reply) != {"request_id", "contract"} | keys or reply["contract"] != CONTRACTS[kind]:
             raise CampaignOwnerError("OWNER_REPLY_INVALID", sent=True)
         body = {key: reply[key] for key in keys}
         if not check(body):
@@ -504,7 +544,13 @@ class _OwnerClient:
 
     def settle(self, **fields) -> dict:
         assert set(fields) in (_SETTLE_OBSERVED, _SETTLE_UNKNOWN)
-        return self.call("inference_settle", fields)
+        # The daemon's closed request requires all four nullable members.
+        wire = {"response_digest": None, "evidence_digest": None, "input_tokens": None,
+                "output_tokens": None, **fields}
+        for name in ("response_digest", "evidence_digest"):
+            if wire[name] is not None:
+                wire[name] = _wire_digest(wire[name])
+        return self.call("inference_settle", wire)
 
     def readback(self, **fields) -> dict:
         assert set(fields) == _VERBS["inference_readback"][0]
@@ -590,7 +636,7 @@ def parse_observed_usage(raw: bytes | None, max_input: int, max_output: int) -> 
 def _evidence_digest(**facts: Any) -> str:
     material = {"schema": "ares.campaign-egress-evidence/v1", **facts}
     encoded = json.dumps(material, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
-    return "sha256:" + hashlib.sha256(encoded).hexdigest()
+    return hashlib.sha256(encoded).hexdigest()
 
 
 class CampaignSendTicket:
@@ -774,7 +820,7 @@ def enable_required_mode(config: CampaignEgressConfig) -> None:
         try:
             reply = state.client.readback(
                 session_ref="campaign-probe", attempt_key="0" * 64,
-                request_digest="blake3:" + "0" * 64)
+                request_digest="0" * 64)
         except CampaignOwnerError as failure:
             raise CampaignEgressError("CAMPAIGN_OWNER_HANDSHAKE_FAILED:" + failure.code) from None
         if reply["state"] != "absent":

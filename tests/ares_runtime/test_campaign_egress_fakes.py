@@ -24,6 +24,12 @@ import time
 from http.server import BaseHTTPRequestHandler
 
 _DROP = object()
+CONTRACTS = {
+    "inference_reserve": "recursive-agent.campaign-inference/reserve/v1",
+    "inference_begin": "recursive-agent.campaign-inference/begin/v1",
+    "inference_settle": "recursive-agent.campaign-inference/settle/v1",
+    "inference_readback": "recursive-agent.campaign-inference/readback/v1",
+}
 def _free_port():
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
@@ -42,15 +48,18 @@ async def fake_resolve(host, port):
         raise OSError("offline test resolver: unexpected host " + host)
     return ["127.0.0.1"]
 
-GENERATION = "gen-test-0001"
+GENERATION = "1" * 64   # the owner accepts only a bare 64-hex generation digest
 SENTINEL = "sentinel-credential-7f3a91c2d4e85b60"
 
 REQUEST_FIELDS = {
     "inference_reserve": {"session_ref", "attempt_key", "software_generation", "route_id", "model",
                           "api_mode", "request_digest", "max_input_tokens", "max_output_tokens"},
     "inference_begin": {"reservation_ref", "request_digest"},
-    "inference_settle_observed": {"lease_ref", "outcome", "response_digest", "input_tokens", "output_tokens"},
-    "inference_settle_unknown": {"lease_ref", "outcome", "evidence_digest"},
+    # The real daemon's settle request is closed over all four nullable members.
+    "inference_settle_observed": {"lease_ref", "outcome", "response_digest", "evidence_digest",
+                                  "input_tokens", "output_tokens"},
+    "inference_settle_unknown": {"lease_ref", "outcome", "response_digest", "evidence_digest",
+                                 "input_tokens", "output_tokens"},
     "inference_readback": {"session_ref", "attempt_key", "request_digest"},
 }
 
@@ -174,14 +183,14 @@ class FakeDaemon:
         if isinstance(reply, str):
             return self._send(conn, {"request_id": request_id, "error": {"code": reply, "message": "refused"}})
         if self.mutate_reply is not None:
-            mutated = self.mutate_reply(kind, {"request_id": request_id, **reply})
+            mutated = self.mutate_reply(kind, {"request_id": request_id, "contract": CONTRACTS[kind], **reply})
             if mutated is None:
                 return
             if isinstance(mutated, bytes):
                 conn.sendall(struct.pack(">I", len(mutated)) + mutated)
                 return
             return self._send(conn, mutated)
-        self._send(conn, {"request_id": request_id, **reply})
+        self._send(conn, {"request_id": request_id, "contract": CONTRACTS[kind], **reply})
 
     @staticmethod
     def _send(conn, value):
