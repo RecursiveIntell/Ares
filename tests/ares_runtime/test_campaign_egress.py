@@ -690,6 +690,17 @@ def _settle_outcome(rig, reply_bytes=None, status=200, extra=None):
     (message_reply(service_tier="priority"), "unknown"),
     (message_reply(service_tier="batch"), "unknown"),
     (message_reply(inference_geo="us"), "unknown"),
+    # Real responses report usage.inference_geo; "global" is the documented default at standard
+    # price (docs.anthropic.com/en/manage-claude/data-residency), so it must settle observed.
+    (message_reply(inference_geo="global"), "observed"),
+    (message_reply(inference_geo=None), "observed"),
+    (message_reply(inference_geo="GLOBAL"), "unknown"),          # exact value only
+    (message_reply(inference_geo="eu"), "unknown"),              # any other geo is not admitted
+    (message_reply(inference_geo=1), "unknown"),
+    (message_reply(inference_geo="global", service_tier="standard", cache_creation_input_tokens=0,
+                   cache_read_input_tokens=0, cache_creation={"ephemeral_5m_input_tokens": 0,
+                                                              "ephemeral_1h_input_tokens": 0}),
+     "observed"),                                                 # full real-shape usage block
     (message_reply(server_tool_use={"web_search_requests": 2}), "unknown"),
     (b"not json", "unknown"),
     (b'{"type":"message"}', "unknown"),

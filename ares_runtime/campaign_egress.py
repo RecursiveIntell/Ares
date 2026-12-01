@@ -123,6 +123,8 @@ _REF = re.compile(r"[A-Za-z0-9._:/-]{1,128}")
 _CREDENTIAL_MARKERS = ("sk-ant", "bearer", "eyj", "authorization", "api-key", "api_key")
 _MAX_INT = 2**53 - 1
 _MAX_RESPONSE_CAPTURE = 8 * 1024 * 1024
+# usage.inference_geo value that means standard (list) price. Absent/null are also standard.
+STANDARD_INFERENCE_GEO = "global"
 
 
 class CampaignEgressError(RuntimeError):
@@ -620,7 +622,11 @@ def parse_observed_usage(raw: bytes | None, max_input: int, max_output: int) -> 
         tier = usage.get("service_tier")
         if tier is not None and tier != "standard":
             return None
-        if usage.get("inference_geo") is not None:
+        # Anthropic reports where inference ran on every response. "global" is the
+        # documented default at standard price; any other geo (e.g. "us", 1.1x) is a
+        # price the campaign terms do not admit, so the outcome stays `unknown`.
+        geo = usage.get("inference_geo")
+        if geo is not None and geo != STANDARD_INFERENCE_GEO:
             return None
         if "input_tokens" in usage:
             input_tokens = usage["input_tokens"]
