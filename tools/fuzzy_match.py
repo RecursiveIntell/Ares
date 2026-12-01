@@ -152,27 +152,8 @@ def fuzzy_find_and_replace(content: str, old_string: str, new_string: str,
     if old_string == new_string:
         return content, 0, None, IDENTICAL_STRINGS_ERROR
 
-    # Try each matching strategy in order
-    strategies: List[Tuple[str, Callable]] = [
-        ("exact", _strategy_exact),
-        ("line_trimmed", _strategy_line_trimmed),
-        ("whitespace_normalized", _strategy_whitespace_normalized),
-        ("indentation_flexible", _strategy_indentation_flexible),
-        ("escape_normalized", _strategy_escape_normalized),
-        ("trimmed_boundary", _strategy_trimmed_boundary),
-        ("unicode_normalized", _strategy_unicode_normalized),
-        ("block_anchor", _strategy_block_anchor),
-        ("context_aware", _strategy_context_aware),
-    ]
-
-    # Strategies whose matches are similarity-based rather than exact-content:
-    # they can accept a region that only *approximately* resembles old_string.
-    # Safe for a single unique replacement (the caller asked to change that one
-    # spot), but NEVER safe under replace_all — "replace every approximate
-    # match" silently rewrites regions that don't actually contain old_string.
-    _SIMILARITY_STRATEGIES = {"block_anchor", "context_aware"}
-
-    for strategy_name, strategy_fn in strategies:
+    # Try each matching strategy in order (see MATCH_STRATEGIES).
+    for strategy_name, strategy_fn in MATCH_STRATEGIES:
         matches = strategy_fn(content, old_string)
 
         if matches:
@@ -189,7 +170,7 @@ def fuzzy_find_and_replace(content: str, old_string: str, new_string: str,
             # every approximately-matching block, not just exact ones — refuse
             # and make the caller narrow old_string to something a precise
             # strategy can match exactly.
-            if replace_all and len(matches) > 1 and strategy_name in _SIMILARITY_STRATEGIES:
+            if replace_all and len(matches) > 1 and strategy_name in SIMILARITY_STRATEGIES:
                 return content, 0, None, (
                     f"Found {len(matches)} approximate matches via the "
                     f"'{strategy_name}' strategy; replace_all only applies to exact "
@@ -933,6 +914,32 @@ def _strategy_context_aware(content: str, pattern: str) -> List[Tuple[int, int]]
             matches.append((start_pos, end_pos))
 
     return matches
+
+
+# =============================================================================
+# Strategy table
+# =============================================================================
+
+# The matching chain, tried in order by fuzzy_find_and_replace. Module-level so
+# the table can be read and changed without touching the dispatcher.
+MATCH_STRATEGIES: Tuple[Tuple[str, Callable[[str, str], List[Tuple[int, int]]]], ...] = (
+    ("exact", _strategy_exact),
+    ("line_trimmed", _strategy_line_trimmed),
+    ("whitespace_normalized", _strategy_whitespace_normalized),
+    ("indentation_flexible", _strategy_indentation_flexible),
+    ("escape_normalized", _strategy_escape_normalized),
+    ("trimmed_boundary", _strategy_trimmed_boundary),
+    ("unicode_normalized", _strategy_unicode_normalized),
+    ("block_anchor", _strategy_block_anchor),
+    ("context_aware", _strategy_context_aware),
+)
+
+# Strategies whose matches are similarity-based rather than exact-content:
+# they can accept a region that only *approximately* resembles old_string.
+# Safe for a single unique replacement (the caller asked to change that one
+# spot), but NEVER safe under replace_all — "replace every approximate
+# match" silently rewrites regions that don't actually contain old_string.
+SIMILARITY_STRATEGIES = frozenset({"block_anchor", "context_aware"})
 
 
 # =============================================================================
