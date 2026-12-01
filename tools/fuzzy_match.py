@@ -794,10 +794,22 @@ def _strategy_unicode_normalized(content: str, pattern: str) -> List[Tuple[int, 
     return _map_positions_norm_to_orig(orig_to_norm, norm_matches)
 
 
+# Every interior line of a block_anchor candidate must be at least this
+# similar to the aligned file line (the same per-line bar context_aware uses).
+# Without it, a whole-middle ratio of 0.50 accepted a block whose interior line the
+# model remembered wrongly; when that line was kept unchanged in new_string, applying
+# wrote the stale line over the real one without any error.
+BLOCK_ANCHOR_LINE_FLOOR = 0.80
+
+
 def _strategy_block_anchor(content: str, pattern: str) -> List[Tuple[int, int]]:
     """
     Strategy 8: Match by anchoring on first and last lines.
     Adjusted with permissive thresholds and unicode normalization.
+
+    A candidate also needs every interior line to reach
+    BLOCK_ANCHOR_LINE_FLOOR similarity with the aligned file line, so one
+    stale, unrelated or blanked-out interior line disqualifies it.
     """
     # Normalize both strings for comparison while keeping original content for offset calculation
     norm_pattern = _unicode_normalize(pattern)
@@ -840,6 +852,11 @@ def _strategy_block_anchor(content: str, pattern: str) -> List[Tuple[int, int]]:
             pattern_middle = '\n'.join(pattern_lines[1:-1])
             similarity = SequenceMatcher(None, content_middle, pattern_middle).ratio()
         
+        if similarity >= threshold and not _interior_lines_close(
+            pattern_lines[1:-1], norm_content_lines[i + 1:i + pattern_line_count - 1]
+        ):
+            similarity = 0.0
+
         if similarity >= threshold:
             # Calculate positions using ORIGINAL lines to ensure correct character offsets in the file
             start_pos, end_pos = _calculate_line_positions(
@@ -850,14 +867,31 @@ def _strategy_block_anchor(content: str, pattern: str) -> List[Tuple[int, int]]:
     return matches
 
 
+def _interior_lines_close(pattern_interior: List[str], content_interior: List[str]) -> bool:
+    """True when every interior pattern line is BLOCK_ANCHOR_LINE_FLOOR-similar to its aligned line.
+
+    Blank lines are checked too: a blank pattern line matches a blank (or
+    whitespace-only) file line, but not a real one, so a blank the model sent in
+    place of a real line cannot be written over it.
+    """
+    for p_line, c_line in zip(pattern_interior, content_interior):
+        p_stripped = p_line.strip()
+        c_stripped = c_line.strip()
+        if p_stripped != c_stripped and (
+            SequenceMatcher(None, p_stripped, c_stripped).ratio() < BLOCK_ANCHOR_LINE_FLOOR
+        ):
+            return False
+    return True
+
+
 def _strategy_context_aware(content: str, pattern: str) -> List[Tuple[int, int]]:
     """
     Strategy 9 (last resort): anchored line-by-line similarity.
 
     Only considers blocks whose first AND last lines closely match the
     pattern's first/last lines (an anchor pre-filter), then requires EVERY
-    non-blank pattern line to be highly similar (>=0.80) to the aligned
-    content line. The anchor filter keeps this from being an O(file x pattern)
+    pattern line to be highly similar (>=0.80) to the aligned content line
+    (a blank pattern line matches only a blank file line). The anchor filter keeps this from being an O(file x pattern)
     scan on every miss, and the all-lines requirement stops a single
     coincidental line-match from silently replacing an unrelated block
     (the old 50%-of-lines threshold accepted half-garbage patterns and
@@ -896,14 +930,21 @@ def _strategy_context_aware(content: str, pattern: str) -> List[Tuple[int, int]]
         if _sim(last_pat, block_lines[-1].strip()) < ANCHOR_THRESHOLD:
             continue
 
-        # Candidate: require EVERY non-blank pattern line to match its aligned
-        # content line closely. One garbage line disqualifies the block.
+        # Candidate: require EVERY pattern line to match its aligned content
+        # line closely. One garbage line disqualifies the block. A blank
+        # pattern line matches only a blank (or whitespace-only) file line: a
+        # blank sent in place of a real line would otherwise let new_string
+        # write that blank over the real one.
         all_match = True
         for p_line, c_line in zip(pattern_lines, block_lines):
             p_stripped = p_line.strip()
+            c_stripped = c_line.strip()
             if not p_stripped:
-                continue  # blank pattern lines don't constrain the match
-            if _sim(p_stripped, c_line.strip()) < 0.80:
+                if c_stripped:
+                    all_match = False
+                    break
+                continue
+            if _sim(p_stripped, c_stripped) < 0.80:
                 all_match = False
                 break
 

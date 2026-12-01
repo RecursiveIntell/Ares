@@ -302,6 +302,111 @@ class TestBlockAnchorThreshold:
         )
 
 
+class TestNoSilentOverwriteOfStaleInteriorLine:
+    """block_anchor must not overwrite a real interior line with a stale remembered one."""
+
+    FILE = (
+        "def setup():\n    load_config()\n    return True\n\n\n"
+        "def process(items):\n    total = 0\n    for item in items:\n"
+        "        total += item.weight\n        audit_log(item)\n    return total\n\n\n"
+        "def teardown():\n    close_all()\n"
+    )
+
+    def test_stale_preserved_line_same_line_count_is_refused(self):
+        """The model remembers `legacy_log(item)` where the file now has
+        `audit_log(item)`, and keeps that line in new_string. Applying would
+        write the stale line over the real one."""
+        old = ("def process(items):\n    total = 0\n    for item in items:\n"
+               "        total += item.weight\n        legacy_log(item)\n    return total")
+        new = ("def process(items):\n    total = 0\n    for item in items:\n"
+               "        total += item.weight * 2\n        legacy_log(item)\n    return total")
+        result, count, strategy, err = fuzzy_find_and_replace(self.FILE, old, new)
+        assert count == 0, f"silently applied via {strategy}"
+        assert result == self.FILE
+        assert "audit_log(item)" in result
+
+    def test_absent_block_with_matching_anchors_is_refused(self):
+        content = "def f():\n    a = compute_alpha()\n    b = compute_beta()\n    return a\n"
+        old = "def f():\n    stale_one = 1\n    stale_two = 2\n    return a"
+        new = "def f():\n    stale_one = 10\n    stale_two = 2\n    return a"
+        result, count, strategy, err = fuzzy_find_and_replace(content, old, new)
+        assert count == 0 and result == content
+
+    def test_close_interior_drift_is_still_recovered(self):
+        """Interior lines that are all >= 0.8 similar (here a one-character
+        typo) are still matched and replaced exactly once."""
+        old = ("def process(items):\n    total = 0\n    for item in items:\n"
+               "        total += item.weigth\n        audit_log(item)\n    return total")
+        new = ("def process(items):\n    total = 0\n    for item in items:\n"
+               "        total += item.weight * 2\n        audit_log(item)\n    return total")
+        result, count, strategy, err = fuzzy_find_and_replace(self.FILE, old, new)
+        assert count == 1, f"err={err}"
+        assert "item.weight * 2" in result and "audit_log(item)" in result
+
+    def test_blank_interior_line_does_not_block_a_close_match(self):
+        """A blank line inside the block (model sends it without the file's
+        trailing spaces) must not count against the floor; the typo line is
+        0.92 similar, so the block still matches and applies once."""
+        content = "def g():\n    first = 1\n    \n    second = compute()\n    return first\n"
+        old = "def g():\n    first = 1\n\n    second = compute()  # x\n    return first"
+        new = "def g():\n    first = 2\n\n    second = compute()  # x\n    return first"
+        result, count, strategy, err = fuzzy_find_and_replace(content, old, new)
+        assert count == 1, f"err={err}"
+        assert "first = 2" in result
+
+    def test_blank_line_sent_in_place_of_a_real_line_is_refused(self):
+        """The model's old_string has a blank where the file has a real line,
+        and new_string keeps the blank. Applying would delete the real line."""
+        old = ("def process(items):\n    total = 0\n    for item in items:\n"
+               "        total += item.weight\n\n    return total")
+        new = ("def process(items):\n    total = 0\n    for item in items:\n"
+               "        total += item.weight * 2\n\n    return total")
+        result, count, strategy, err = fuzzy_find_and_replace(self.FILE, old, new)
+        assert count == 0, f"silently applied via {strategy}"
+        assert "audit_log(item)" in result
+
+    def test_two_blanks_in_place_of_real_lines_are_refused(self):
+        """Same as above with two lines blanked; context_aware used to accept
+        it because blank pattern lines did not constrain the match."""
+        old = ("def process(items):\n    total = 0\n\n"
+               "        total += item.weight\n\n    return total")
+        new = ("def process(items):\n    total = 0\n\n"
+               "        total += item.weight * 2\n\n    return total")
+        result, count, strategy, err = fuzzy_find_and_replace(self.FILE, old, new)
+        assert count == 0, f"silently applied via {strategy}"
+        assert result == self.FILE
+
+    def test_context_aware_blank_pattern_line_requires_blank_file_line(self):
+        from tools.fuzzy_match import _strategy_context_aware
+
+        content = "head()\nreal_line = 1\ntail()\n"
+        assert _strategy_context_aware(content, "head()\n\ntail()") == []
+        assert _strategy_context_aware("head()\n   \ntail()\n", "head()\n\ntail()") != []
+
+    def test_interior_line_between_floor_and_0_95_still_matches(self):
+        """The floor is 0.80, not higher: an unchanged interior line the model
+        mistyped ("otehr = 2" vs "other = 2", 0.889 similar) is a recoverable
+        drift, and the block still applies exactly once."""
+        from difflib import SequenceMatcher
+
+        assert 0.80 <= SequenceMatcher(None, "other = 2", "otehr = 2").ratio() < 0.95
+        content = "def h():\n    value = load_settings()\n    other = 2\n    return value\n"
+        old = "def h():\n    value = load_settings()\n    otehr = 2\n    return value"
+        new = "def h():\n    value = load_settings(strict=True)\n    otehr = 2\n    return value"
+        result, count, strategy, err = fuzzy_find_and_replace(content, old, new)
+        assert count == 1, f"err={err}"
+        assert "strict=True" in result
+        # Pin it at the strategy itself: block_anchor (not only context_aware)
+        # must accept a 0.889-similar interior line.
+        from tools.fuzzy_match import _strategy_block_anchor
+
+        assert len(_strategy_block_anchor(content, old)) == 1
+
+    def test_floor_constant_matches_context_aware_bar(self):
+        from tools import fuzzy_match
+        assert fuzzy_match.BLOCK_ANCHOR_LINE_FLOOR == 0.80
+
+
 class TestStrategyNameSurfaced:
     """Tests for the strategy name in the 4-tuple return (Bug 6)."""
 
@@ -335,7 +440,10 @@ class TestEscapeDriftGuard:
         new_string = "x = \"hi there\" # don\\'t edit\n"
         # This particular pair won't match anything, so it exits via
         # no-match path. Build a case where a non-exact strategy DOES match.
-        content = "line\n    x = 1\nline"
+        # The file holds real apostrophes; the model's strings carry the
+        # transport-added backslashes. A non-exact strategy matches, so the
+        # guard is what stops \\' from being written into the file.
+        content = "line\n    x = 'a'\nline"
         old_string = "line\n  x = \\'a\\'\nline"
         new_string = "line\n  x = \\'b\\'\nline"
         new, count, strategy, err = fuzzy_find_and_replace(content, old_string, new_string)
@@ -346,12 +454,25 @@ class TestEscapeDriftGuard:
 
     def test_drift_blocked_double_quote(self):
         """Same idea but with \\" drift instead of \\'."""
-        content = 'line\n    x = 1\nline'
+        content = 'line\n    x = "a"\nline'
         old_string = 'line\n  x = \\"a\\"\nline'
         new_string = 'line\n  x = \\"b\\"\nline'
         new, count, strategy, err = fuzzy_find_and_replace(content, old_string, new_string)
         assert count == 0
         assert err is not None and "Escape-drift" in err
+        assert new == content
+
+    def test_unrelated_interior_line_is_refused_before_the_drift_guard(self):
+        """An interior line that is not close to the file ("x = 1" vs
+        "x = \\'a\\'", 0.57 similar) no longer matches at all, so the
+        call ends as a no-match and the file is untouched."""
+        content = "line\n    x = 1\nline"
+        old_string = "line\n  x = \\'a\\'\nline"
+        new_string = "line\n  x = \\'b\\'\nline"
+        new, count, strategy, err = fuzzy_find_and_replace(content, old_string, new_string)
+        assert count == 0 and strategy is None
+        assert err is not None and err.startswith("Could not find")
+        assert new == content
 
     def test_drift_allowed_when_file_genuinely_has_backslash_escapes(self):
         """If the file already contains \\' (e.g. inside an existing escaped
@@ -610,11 +731,22 @@ class TestContextAwareCorrectness:
     def test_all_lines_matching_still_replaces(self):
         """A block where every line is a close match still applies (unique)."""
         content = "alpha one\nbeta two\ngamma three\n"
-        old = "alpha one\nbeta 2\ngamma three"  # close on every line
+        old = "alpha one\nbeta tw0\ngamma three"  # every line >= 0.8 similar
         new = "alpha one\nbeta TWO\ngamma three"
         result, count, strategy, err = fuzzy_find_and_replace(content, old, new)
         assert count == 1, f"err={err}"
         assert "beta TWO" in result
+
+    def test_interior_line_below_the_floor_is_refused(self):
+        """An interior line only 0.71 similar ("beta 2" vs "beta two") is not a
+        close match: block_anchor used to accept it on whole-middle similarity;
+        it is now refused and the file is left untouched."""
+        content = "alpha one\nbeta two\ngamma three\n"
+        old = "alpha one\nbeta 2\ngamma three"
+        new = "alpha one\nbeta TWO\ngamma three"
+        result, count, strategy, err = fuzzy_find_and_replace(content, old, new)
+        assert count == 0 and strategy is None
+        assert result == content
 
     def test_no_match_on_large_file_is_fast(self):
         """The anchor pre-filter keeps a no-match scan from being O(file×pattern)."""
