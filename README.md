@@ -67,6 +67,21 @@ This is the compact Ares-versus-Hermes map. “Inherited” means the surface co
 
 Ares does **not** claim that every installed service is reachable or exercised, that every native extension is active, or that every provider/platform combination has been tested on every host.
 
+## What Ares owns vs. inherits
+
+The capability map above describes what each surface does and its install status. This section is different: it maps each layer to the repository that owns its code and marks where the Ares-owned boundary ends and the inherited Hermes surface begins.
+
+| Layer | Modules / Binaries | What it provides |
+|---|---|---|
+| **Managed Runtime** | [`ares_runtime/local_runtime.py`](ares_runtime/local_runtime.py), `materializer.py`, `image.py`, `contracts.py` | Immutable release staging (`MaterializedRelease`, `RuntimeImage`), `ActivationGrant` contracts, atomic activation, `doctor` checks, and `rollback`. |
+| **Authority & Settlement** | [`ares_runtime/authority.py`](ares_runtime/authority.py) | Deterministic `AuthorityScopeV1` (`authority-scope-v1`) enforcing monotone attenuation across `(tool, target, time, use_count)` with typed receipts and four-state effect settlement (`reserved`, `committed`, `released`, `indeterminate`). |
+| **Collaboration & Continuity** | [`ares_runtime/collaboration.py`](ares_runtime/collaboration.py), [`ares_runtime/continuity/`](ares_runtime/continuity) | Owner-preserving collaboration contracts and rebuildable projections (`BlindWitness`, `ClosureProjector`), versioned context contracts (`ContextPacketV1`, `ResolvedPolicyBasisV1`), specialist routing, and budgeted checkpoints. |
+| **In-Process PyO3 Wheels** | [`agent/transports/ri_autoload.py`](agent/transports/ri_autoload.py) | `install.sh` builds 3 wheels — `llm_pipeline._native` (`LlmConfig`, `Pipeline`), `agent_graph._native` (`AgentState`, read-only SQLite accelerator), and `poly_kv._native` (`validate_shape_json`). `ri_autoload.py` also attempts a 4th import, `context_governor._native` (`compact`); that extension is not built or bundled by the installer and is imported only when already present. |
+| **Rust MCPs & CLIs** | Built via `cargo install --locked` from the pinned `Libraries` and `agent-graph-mcp` source trees (revisions pinned by [`scripts/ci/release-manifest.json`](scripts/ci/release-manifest.json)) | [semantic-memory-mcp](https://github.com/RecursiveIntell/semantic-memory-mcp), [agent-graph-mcp](https://github.com/RecursiveIntell/agent-graph-mcp), `claim-ledger-mcp`, `context-governor`, `cea-graph`, and `pilot-bridge`. |
+| **Inherited Hermes Surface** | `hermes_cli/`, `gateway/`, `providers/`, `tools/`, `skills/`, `cron/`, `apps/desktop/` | Interactive CLI/TUI, Desktop app, background gateway (`ares-gateway.service`), model routing, tools/skills, MCP client, and scheduling — isolated under `~/.ares`. |
+
+The four MCP servers in the installer are `semantic-memory-mcp`, `agent-graph-mcp`, `claim-ledger-mcp`, and `context-governor`. `agent_graph` is registered **disabled by default**; the other three are enabled.
+
 ## Quick start
 
 ### Prerequisites
