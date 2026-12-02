@@ -288,6 +288,7 @@ def poll_github_ci(
             coverage=coverage,
             events=events,
             recorded_at_ms=now_ms,
-        )
+        ),
+        _verified_github_ci_route=True,
     )
     return state, reviews

@@ -48,3 +48,39 @@ conclusion refers to the selected workflow, not merge eligibility or the
 applicable branch-required checks. No logs or job-level coverage are queried.
 This command reads GitHub only when invoked and never sends notifications.
 For endpoint semantics, see the [GitHub Actions REST documentation](https://docs.github.com/en/rest/actions/workflow-runs).
+
+## Stage one local CI notice
+
+For a **disposable** local database, opt in before the first poll, while the run is still pending.
+The existing Watch must match the same PR, head, workflow and run, and both
+revisions must be current. Replace the example names, revisions and selectors
+with the exact local records:
+
+```sh
+python -m ares_runtime.attention --db ./fixture.db github-ci-arm \
+  --repository OWNER/REPO --pr PR_NUMBER --head EXACT_HEAD_SHA \
+  --workflow-id WORKFLOW_ID --run-id RUN_ID \
+  --watch-id ci-watch --watch-revision 1 \
+  --work-item-id ci-work --work-item-revision 1 --recipient-id local-owner
+
+python -m ares_runtime.attention --db ./fixture.db github-ci \
+  --repository OWNER/REPO --pr PR_NUMBER --head EXACT_HEAD_SHA \
+  --workflow-id WORKFLOW_ID --run-id RUN_ID
+
+python -m ares_runtime.attention --db ./fixture.db github-ci-notice \
+  --repository OWNER/REPO --pr PR_NUMBER --head EXACT_HEAD_SHA \
+  --workflow-id WORKFLOW_ID --run-id RUN_ID
+```
+
+Only a stream with no cursor can be armed. Once armed, the exact GitHub
+adapter owns that stream; local uploaded pages cannot advance its cursor.
+Existing opt-ins cannot be retargeted or replaced. Pausing or changing the
+WorkItem or Watch revision prevents new staging under the old opt-in.
+Only an unambiguous new match stages the first local notice in that exact
+stream; past reviews, missing coverage, and uploaded `tick` pages never
+stage one. The notice and review commit together with the cursor, so the
+notice remains readable after a restart even if the next poll is quiet.
+The stored digest binds the observed event metadata, not the bytes of a
+future rendered message. The recipient is just a local label, not a delivery
+address. Reading an existing notice does not authorize dispatch. There is
+no scheduler, transport, acknowledgement, or resend here.

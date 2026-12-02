@@ -18,6 +18,7 @@ from pathlib import Path
 from .contracts import AttentionContractError
 from .event_records import PageRequestV1, StreamScopeV1
 from .github_ci import GitHubCITarget, poll_github_ci, read_github
+from .outbox import LocalNoticeArmV1
 
 _MAX_INPUT_BYTES = 1_048_576
 
@@ -50,11 +51,19 @@ def main(argv: list[str] | None = None) -> int:
     inbox.add_argument("--after")
     inbox.add_argument("--limit", type=int, default=100)
     github = commands.add_parser("github-ci", help="Read one exact GitHub Actions run")
-    github.add_argument("--repository", required=True)
-    github.add_argument("--pr", type=int, required=True)
-    github.add_argument("--head", required=True)
-    github.add_argument("--workflow-id", type=int, required=True)
-    github.add_argument("--run-id", type=int, required=True)
+    arm = commands.add_parser("github-ci-arm", help="Opt in to one local-only notice")
+    arm.add_argument("--watch-id", required=True)
+    arm.add_argument("--watch-revision", type=int, required=True)
+    arm.add_argument("--work-item-id", required=True)
+    arm.add_argument("--work-item-revision", type=int, required=True)
+    arm.add_argument("--recipient-id", required=True, help="Local recipient label, not a delivery address")
+    notice = commands.add_parser("github-ci-notice", help="Read one local pending notice")
+    for command in (github, arm, notice):
+        command.add_argument("--repository", required=True)
+        command.add_argument("--pr", type=int, required=True)
+        command.add_argument("--head", required=True)
+        command.add_argument("--workflow-id", type=int, required=True)
+        command.add_argument("--run-id", type=int, required=True)
     args = parser.parse_args(argv)
 
     from hermes_state import SessionDB
@@ -66,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
             raise AttentionContractError("ATTENTION_DB_NOT_FOUND")
         if args.verb == "tick":
             request = _page(args.page)
-        elif args.verb == "github-ci":
+        elif args.verb in {"github-ci", "github-ci-arm", "github-ci-notice"}:
             target = GitHubCITarget(
                 args.repository, args.pr, args.head, args.workflow_id, args.run_id
             )
@@ -91,6 +100,23 @@ def main(argv: list[str] | None = None) -> int:
                     now_ms=time.time_ns() // 1_000_000,
                 )
                 out = {"state": state, "scope": target.scope.to_dict()}
+            elif args.verb == "github-ci-arm":
+                record = db.arm_local_ci_notice(
+                    LocalNoticeArmV1(
+                        target.scope, args.watch_id, args.watch_revision,
+                        args.work_item_id, args.work_item_revision, args.recipient_id,
+                    ),
+                    now_ms=time.time_ns() // 1_000_000,
+                )
+                out = {"arm": record.to_dict()}
+                reviews = ()
+            elif args.verb == "github-ci-notice":
+                pending = db.read_local_ci_notice(target.scope)
+                out = {"notice": (
+                    {"notice_id": pending.notice_id, **pending.to_dict()}
+                    if pending is not None else None
+                )}
+                reviews = ()
             else:
                 reviews = db.list_attention_reviews(
                     scope, after=args.after, limit=args.limit
