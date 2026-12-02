@@ -138,6 +138,14 @@ previous attempt locally make no provider requests. Restart with the same
 arguments: reservations are charged before polling and a lost process does
 not reset the budget. A changed plan for that exact stream is refused.
 
+Run only one supervised loop per session database on a trusted local file
+system. A second loop returns `LOCAL_WORKER_ALREADY_RUNNING` before opening
+the database or charging a cycle. The empty `<database>.attention-worker.lock`
+file is a persistent lock location, not a PID or a sign the process is running.
+Do not delete it or move, replace, or restore the database while a worker is
+running. The OS releases ownership when the process exits. Keep the journal
+at its own path. One-shot commands are not covered by the supervisor lock.
+
 A deadline prevents starting new requests and ignores replies that arrive
 after it; this is not a process kill timer for a request already in flight.
 A claimed local effect may still settle. The loop stops on an accepted or
