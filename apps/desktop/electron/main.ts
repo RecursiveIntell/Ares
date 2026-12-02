@@ -17276,6 +17276,7 @@ const forgeApprovalController = createForgeApprovalController(
         cancelId: 0,
         noLink: true
       }
+
       const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null
 
       return (parent ? dialog.showMessageBoxSync(parent, options) : dialog.showMessageBoxSync(options)) === 1
