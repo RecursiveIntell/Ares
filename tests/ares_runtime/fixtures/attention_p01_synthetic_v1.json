@@ -1,0 +1,361 @@
+{
+  "schema": "ares.attention.synthetic_eval.v1",
+  "scope": {
+    "mode": "synthetic_metadata_only",
+    "live_provider_access": false,
+    "private_content": false,
+    "model_calls": false,
+    "worker_dispatch": false,
+    "notifications": false,
+    "external_effects": false,
+    "draft_destination": "none_in_p01"
+  },
+  "authority_matrix": {
+    "operator_may": [
+      "author_expectations_and_criteria",
+      "choose_provider_and_account",
+      "authorize_live_source_access_separately",
+      "authorize_external_effects_separately"
+    ],
+    "matcher_may": [
+      "classify_synthetic_metadata_against_exact_active_watches",
+      "surface_ambiguity_and_incomplete_coverage"
+    ],
+    "matcher_may_not": [
+      "call_provider",
+      "call_model",
+      "dispatch_worker",
+      "write_external_effect",
+      "rewrite_expectation_or_criteria",
+      "treat_incomplete_coverage_as_no_event"
+    ],
+    "worker": "not_present_in_p01",
+    "draft": "local_preview_only_in_later_phase"
+  },
+  "workflow_contract": {
+    "status": "synthetic_contract_only",
+    "synthetic_expectation": "Match fabricated event metadata only when its explicit source identity, event type, time window, and required facts satisfy one active Watch.",
+    "real_email_criteria": "not_supplied_and_not_inferred",
+    "provider_account": "gmail_prospective_only; no test mailbox identity supplied",
+    "live_access_authorized": false,
+    "private_content_route": "not_in_scope",
+    "draft_behavior": "none_in_p01",
+    "promotion_blocker": "Do not claim a real-mailbox workflow until the operator supplies task criteria and separately authorizes source access."
+  },
+  "evaluation": {
+    "fixture_count": 14,
+    "fixture_conformance_target": "all_expected_outputs_match",
+    "event_detection_timing": "not_measured",
+    "criterion_evidence_correctness": "not_measured",
+    "draft_quality": "not_measured",
+    "provider_completeness": "not_measured",
+    "denominator": "14 fixed synthetic metadata cases; not a sample of any provider or user inbox",
+    "pass_rule": "Every deterministic projection equals the preregistered expected projection, and the declared reordering witness is invariant.",
+    "failure_rule": "Any projection mismatch, missing fixture, or failed reordering witness blocks P01 conformance; do not tune expected values after a failed run without a versioned contract change.",
+    "claims_forbidden": [
+      "live_mailbox_recall_or_precision",
+      "provider_event_completeness",
+      "event_detection_latency",
+      "criterion_evidence_correctness",
+      "draft_quality",
+      "zero_model_calls_in_a_live_pipeline",
+      "Dot_equivalent_readiness"
+    ]
+  },
+  "negative_witnesses": [
+    {
+      "fixture_id": "no-exact-match",
+      "hazard": "An unmatched event is silently represented as success.",
+      "required_outcome": "explicit_unmatched_without_completion_claim"
+    },
+    {
+      "fixture_id": "multiple-matches-ambiguous",
+      "hazard": "First-match-wins hides competing active Watches.",
+      "required_outcome": "all_candidates_reported_and_review_required"
+    },
+    {
+      "fixture_id": "same-identity-payload-conflict",
+      "hazard": "Changed payload under the same full identity is silently deduplicated.",
+      "required_outcome": "identity_conflict_without_match"
+    },
+    {
+      "fixture_id": "coverage-gap-empty-batch",
+      "hazard": "An empty result under incomplete source coverage is treated as no event.",
+      "required_outcome": "reconciliation_required_without_decisions"
+    },
+    {
+      "fixture_id": "cursor-expired-with-match-candidate",
+      "hazard": "A candidate under an expired cursor is promoted as a complete match.",
+      "required_outcome": "reconciliation_required_without_decisions"
+    },
+    {
+      "fixture_id": "required-fact-mismatch",
+      "hazard": "A candidate with the wrong explicit artifact fact is treated as a match.",
+      "required_outcome": "explicit_unmatched_without_completion_claim"
+    },
+    {
+      "fixture_id": "paused-watch-candidate",
+      "hazard": "A paused Watch remains eligible to match an event.",
+      "required_outcome": "inactive_watch_never_matches"
+    },
+    {
+      "fixture_id": "event-at-expiry-boundary",
+      "hazard": "An event at the exclusive Watch expiry boundary is promoted as a match.",
+      "required_outcome": "exclusive_watch_expiry_never_matches"
+    },
+    {
+      "fixture_id": "future-dated-match-review",
+      "hazard": "A future-dated candidate is treated as an ordinary successful match.",
+      "required_outcome": "matched_future_event_requires_review"
+    },
+    {
+      "fixture_id": "coverage-unavailable",
+      "hazard": "An unavailable source is treated as having no events.",
+      "required_outcome": "reconciliation_required_without_decisions"
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "exact-single-match",
+      "coverage": "complete",
+      "evaluated_at_ms": 2100,
+      "events": [
+        {
+          "identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-001", "revision": "r1"},
+          "event_type": "message.received",
+          "occurred_at_ms": 2000,
+          "facts": [{"key": "sender", "value": "sender-a"}, {"key": "artifact", "value": "agreement"}]
+        }
+      ],
+      "watches": [
+        {
+          "watch_id": "watch-001", "expectation_id": "expectation-001", "provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "event_type": "message.received",
+          "required_facts": [{"key": "sender", "value": "sender-a"}, {"key": "artifact", "value": "agreement"}],
+          "not_before_ms": 1000, "expires_at_ms": 5000, "state": "active"
+        }
+      ],
+      "expected": {
+        "coverage": "complete", "reconciliation_required": false,
+        "decisions": [{
+          "identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-001", "revision": "r1"},
+          "disposition": "matched", "matched_watch_ids": ["watch-001"], "delivery_count": 1, "reason_code": "EXACT_WATCH_MATCH", "requires_review": false
+        }]
+      }
+    },
+    {
+      "id": "no-exact-match",
+      "coverage": "complete",
+      "evaluated_at_ms": 2100,
+      "events": [
+        {
+          "identity": {"provider_id": "synthetic-provider", "account_id": "account-b", "object_type": "message", "remote_id": "message-002", "revision": "r1"},
+          "event_type": "message.received", "occurred_at_ms": 2000,
+          "facts": [{"key": "sender", "value": "sender-a"}, {"key": "artifact", "value": "agreement"}]
+        }
+      ],
+      "watches": [
+        {
+          "watch_id": "watch-001", "expectation_id": "expectation-001", "provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "event_type": "message.received",
+          "required_facts": [{"key": "sender", "value": "sender-a"}], "not_before_ms": 1000, "expires_at_ms": 5000, "state": "active"
+        }
+      ],
+      "expected": {
+        "coverage": "complete", "reconciliation_required": false,
+        "decisions": [{
+          "identity": {"provider_id": "synthetic-provider", "account_id": "account-b", "object_type": "message", "remote_id": "message-002", "revision": "r1"},
+          "disposition": "unmatched", "matched_watch_ids": [], "delivery_count": 1, "reason_code": "NO_EXACT_WATCH_MATCH", "requires_review": false
+        }]
+      }
+    },
+    {
+      "id": "multiple-matches-ambiguous",
+      "coverage": "complete", "evaluated_at_ms": 2100,
+      "events": [
+        {
+          "identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-003", "revision": "r1"},
+          "event_type": "message.received", "occurred_at_ms": 2000,
+          "facts": [{"key": "sender", "value": "sender-a"}, {"key": "artifact", "value": "agreement"}]
+        }
+      ],
+      "watches": [
+        {"watch_id": "watch-002", "expectation_id": "expectation-002", "provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "event_type": "message.received", "required_facts": [{"key": "sender", "value": "sender-a"}], "not_before_ms": 1000, "expires_at_ms": 5000, "state": "active"},
+        {"watch_id": "watch-001", "expectation_id": "expectation-001", "provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "event_type": "message.received", "required_facts": [{"key": "sender", "value": "sender-a"}], "not_before_ms": 1000, "expires_at_ms": 5000, "state": "active"}
+      ],
+      "expected": {
+        "coverage": "complete", "reconciliation_required": false,
+        "decisions": [{
+          "identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-003", "revision": "r1"},
+          "disposition": "ambiguous", "matched_watch_ids": ["watch-001", "watch-002"], "delivery_count": 1, "reason_code": "MULTIPLE_WATCHES_MATCH", "requires_review": true
+        }]
+      }
+    },
+    {
+      "id": "identical-duplicate-delivery",
+      "coverage": "complete", "evaluated_at_ms": 2100,
+      "events": [
+        {"identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-004", "revision": "r1"}, "event_type": "message.received", "occurred_at_ms": 2000, "facts": [{"key": "sender", "value": "sender-a"}]},
+        {"identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-004", "revision": "r1"}, "event_type": "message.received", "occurred_at_ms": 2000, "facts": [{"key": "sender", "value": "sender-a"}]}
+      ],
+      "watches": [
+        {"watch_id": "watch-001", "expectation_id": "expectation-001", "provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "event_type": "message.received", "required_facts": [{"key": "sender", "value": "sender-a"}], "not_before_ms": 1000, "expires_at_ms": 5000, "state": "active"}
+      ],
+      "expected": {
+        "coverage": "complete", "reconciliation_required": false,
+        "decisions": [{
+          "identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-004", "revision": "r1"},
+          "disposition": "matched", "matched_watch_ids": ["watch-001"], "delivery_count": 2, "reason_code": "EXACT_WATCH_MATCH", "requires_review": false
+        }]
+      }
+    },
+    {
+      "id": "distinct-revisions-and-reordering",
+      "coverage": "complete", "evaluated_at_ms": 2100, "reorder_events": true,
+      "events": [
+        {"identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-005", "revision": "r2"}, "event_type": "message.received", "occurred_at_ms": 2050, "facts": [{"key": "sender", "value": "sender-a"}]},
+        {"identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-005", "revision": "r1"}, "event_type": "message.received", "occurred_at_ms": 2000, "facts": [{"key": "sender", "value": "sender-a"}]}
+      ],
+      "watches": [
+        {"watch_id": "watch-001", "expectation_id": "expectation-001", "provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "event_type": "message.received", "required_facts": [{"key": "sender", "value": "sender-a"}], "not_before_ms": 1000, "expires_at_ms": 5000, "state": "active"}
+      ],
+      "expected": {
+        "coverage": "complete", "reconciliation_required": false,
+        "decisions": [
+          {"identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-005", "revision": "r1"}, "disposition": "matched", "matched_watch_ids": ["watch-001"], "delivery_count": 1, "reason_code": "EXACT_WATCH_MATCH", "requires_review": false},
+          {"identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-005", "revision": "r2"}, "disposition": "matched", "matched_watch_ids": ["watch-001"], "delivery_count": 1, "reason_code": "EXACT_WATCH_MATCH", "requires_review": false}
+        ]
+      }
+    },
+    {
+      "id": "same-identity-payload-conflict",
+      "coverage": "complete", "evaluated_at_ms": 2100,
+      "events": [
+        {"identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-006", "revision": "r1"}, "event_type": "message.received", "occurred_at_ms": 2000, "facts": [{"key": "sender", "value": "sender-a"}]},
+        {"identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-006", "revision": "r1"}, "event_type": "message.received", "occurred_at_ms": 2000, "facts": [{"key": "sender", "value": "sender-b"}]}
+      ],
+      "watches": [
+        {"watch_id": "watch-001", "expectation_id": "expectation-001", "provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "event_type": "message.received", "required_facts": [{"key": "sender", "value": "sender-a"}], "not_before_ms": 1000, "expires_at_ms": 5000, "state": "active"}
+      ],
+      "expected": {
+        "coverage": "complete", "reconciliation_required": false,
+        "decisions": [{
+          "identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-006", "revision": "r1"},
+          "disposition": "identity_conflict", "matched_watch_ids": [], "delivery_count": 2, "reason_code": "SAME_IDENTITY_DIFFERENT_PAYLOAD", "requires_review": true
+        }]
+      }
+    },
+    {
+      "id": "coverage-gap-empty-batch",
+      "coverage": "gap", "evaluated_at_ms": 2100, "events": [], "watches": [],
+      "expected": {"coverage": "gap", "reconciliation_required": true, "decisions": []}
+    },
+    {
+      "id": "cursor-expired-with-match-candidate",
+      "coverage": "cursor_expired", "evaluated_at_ms": 2100,
+      "events": [
+        {"identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-008", "revision": "r1"}, "event_type": "message.received", "occurred_at_ms": 2000, "facts": [{"key": "sender", "value": "sender-a"}]}
+      ],
+      "watches": [
+        {"watch_id": "watch-001", "expectation_id": "expectation-001", "provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "event_type": "message.received", "required_facts": [{"key": "sender", "value": "sender-a"}], "not_before_ms": 1000, "expires_at_ms": 5000, "state": "active"}
+      ],
+      "expected": {"coverage": "cursor_expired", "reconciliation_required": true, "decisions": []}
+    },
+    {
+      "id": "required-fact-mismatch",
+      "coverage": "complete",
+      "evaluated_at_ms": 2100,
+      "events": [
+        {"identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-009", "revision": "r1"}, "event_type": "message.received", "occurred_at_ms": 2000, "facts": [{"key": "sender", "value": "sender-a"}, {"key": "artifact", "value": "invoice"}]}
+      ],
+      "watches": [
+        {"watch_id": "watch-001", "expectation_id": "expectation-001", "provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "event_type": "message.received", "required_facts": [{"key": "sender", "value": "sender-a"}, {"key": "artifact", "value": "agreement"}], "not_before_ms": 1000, "expires_at_ms": 5000, "state": "active"}
+      ],
+      "expected": {
+        "coverage": "complete", "reconciliation_required": false,
+        "decisions": [{
+          "identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-009", "revision": "r1"},
+          "disposition": "unmatched", "matched_watch_ids": [], "delivery_count": 1, "reason_code": "NO_EXACT_WATCH_MATCH", "requires_review": false
+        }]
+      }
+    },
+    {
+      "id": "paused-watch-candidate",
+      "coverage": "complete",
+      "evaluated_at_ms": 2100,
+      "events": [
+        {"identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-010", "revision": "r1"}, "event_type": "message.received", "occurred_at_ms": 2000, "facts": [{"key": "sender", "value": "sender-a"}]}
+      ],
+      "watches": [
+        {"watch_id": "watch-001", "expectation_id": "expectation-001", "provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "event_type": "message.received", "required_facts": [{"key": "sender", "value": "sender-a"}], "not_before_ms": 1000, "expires_at_ms": 5000, "state": "paused"}
+      ],
+      "expected": {
+        "coverage": "complete", "reconciliation_required": false,
+        "decisions": [{
+          "identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-010", "revision": "r1"},
+          "disposition": "unmatched", "matched_watch_ids": [], "delivery_count": 1, "reason_code": "NO_EXACT_WATCH_MATCH", "requires_review": false
+        }]
+      }
+    },
+    {
+      "id": "active-window-start-boundary",
+      "coverage": "complete",
+      "evaluated_at_ms": 1000,
+      "events": [
+        {"identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-011", "revision": "r1"}, "event_type": "message.received", "occurred_at_ms": 1000, "facts": [{"key": "sender", "value": "sender-a"}]}
+      ],
+      "watches": [
+        {"watch_id": "watch-001", "expectation_id": "expectation-001", "provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "event_type": "message.received", "required_facts": [{"key": "sender", "value": "sender-a"}], "not_before_ms": 1000, "expires_at_ms": 5000, "state": "active"}
+      ],
+      "expected": {
+        "coverage": "complete", "reconciliation_required": false,
+        "decisions": [{
+          "identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-011", "revision": "r1"},
+          "disposition": "matched", "matched_watch_ids": ["watch-001"], "delivery_count": 1, "reason_code": "EXACT_WATCH_MATCH", "requires_review": false
+        }]
+      }
+    },
+    {
+      "id": "event-at-expiry-boundary",
+      "coverage": "complete",
+      "evaluated_at_ms": 4999,
+      "events": [
+        {"identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-012", "revision": "r1"}, "event_type": "message.received", "occurred_at_ms": 5000, "facts": [{"key": "sender", "value": "sender-a"}]}
+      ],
+      "watches": [
+        {"watch_id": "watch-001", "expectation_id": "expectation-001", "provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "event_type": "message.received", "required_facts": [{"key": "sender", "value": "sender-a"}], "not_before_ms": 1000, "expires_at_ms": 5000, "state": "active"}
+      ],
+      "expected": {
+        "coverage": "complete", "reconciliation_required": false,
+        "decisions": [{
+          "identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-012", "revision": "r1"},
+          "disposition": "unmatched", "matched_watch_ids": [], "delivery_count": 1, "reason_code": "NO_EXACT_WATCH_MATCH", "requires_review": false
+        }]
+      }
+    },
+    {
+      "id": "future-dated-match-review",
+      "coverage": "complete",
+      "evaluated_at_ms": 2000,
+      "events": [
+        {"identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-013", "revision": "r1"}, "event_type": "message.received", "occurred_at_ms": 2100, "facts": [{"key": "sender", "value": "sender-a"}]}
+      ],
+      "watches": [
+        {"watch_id": "watch-001", "expectation_id": "expectation-001", "provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "event_type": "message.received", "required_facts": [{"key": "sender", "value": "sender-a"}], "not_before_ms": 1000, "expires_at_ms": 5000, "state": "active"}
+      ],
+      "expected": {
+        "coverage": "complete", "reconciliation_required": false,
+        "decisions": [{
+          "identity": {"provider_id": "synthetic-provider", "account_id": "account-a", "object_type": "message", "remote_id": "message-013", "revision": "r1"},
+          "disposition": "needs_review", "matched_watch_ids": ["watch-001"], "delivery_count": 1, "reason_code": "EVENT_AFTER_EVALUATION_TIME", "requires_review": true
+        }]
+      }
+    },
+    {
+      "id": "coverage-unavailable",
+      "coverage": "unavailable",
+      "evaluated_at_ms": 2100,
+      "events": [],
+      "watches": [],
+      "expected": {"coverage": "unavailable", "reconciliation_required": true, "decisions": []}
+    }
+  ]
+}
