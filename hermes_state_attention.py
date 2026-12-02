@@ -48,6 +48,13 @@ from ares_runtime.attention.contracts import (
     WatchState,
     _timestamp,
 )
+from ares_runtime.attention.delivery import (
+    LocalAcceptanceV1,
+    LocalDeliveryState,
+    LocalDeliveryV1,
+    message_digest,
+    render_staged_ci_message,
+)
 from ares_runtime.attention.event_records import (
     CursorRecordV1,
     EventReceiptV1,
@@ -82,6 +89,7 @@ REVIEW_PREFIX = "attention:review:"
 SUPERVISED_PAGE_PREFIX = "attention:supervised_page:"
 LOCAL_NOTICE_ARM_PREFIX = "attention:local_notice_arm:"
 LOCAL_NOTICE_PREFIX = "attention:local_notice:"
+LOCAL_DELIVERY_PREFIX = "attention:local_delivery:"
 MAX_LOCAL_NOTICE_ARMS = 256
 
 MAX_WORK_ITEMS = 1024
@@ -839,6 +847,121 @@ class SessionAttentionMixin:
         """Read exact offline custody, even if the Watch was later paused."""
         with self._read_ctx() as conn:
             return self._read_local_ci_notice_on_conn(conn, scope)
+
+    def _read_local_delivery_on_conn(
+        self, conn: sqlite3.Connection, notice: PendingLocalNoticeV1,
+    ) -> tuple[LocalDeliveryV1 | None, str | None]:
+        key = LOCAL_DELIVERY_PREFIX + attention_stream_scope_digest(notice.arm.scope)
+        raw = self._attention_read_optional_text_on_conn(conn, key)
+        if raw is None:
+            return None, None
+        try:
+            attempt = LocalDeliveryV1.parse(json.loads(raw))
+            event = self._attention_read_event_on_conn(conn, notice.event_sha256)
+            body = render_staged_ci_message(notice.arm.scope, event) if event is not None else None
+            if (
+                attempt.notice_id != notice.notice_id
+                or attempt.recipient_id != notice.arm.recipient_id
+                or event is None
+                or body is None
+                or message_digest(body) != attempt.message_sha256
+                or event.recorded_at_ms > attempt.claimed_at_ms
+            ):
+                raise ValueError("local delivery notice mismatch")
+        except (ValueError, RecursionError) as exc:
+            raise AttentionStoreError("RECORD_INVALID", "local_delivery") from exc
+        return attempt, raw
+
+    def read_local_ci_notice_bundle(
+        self, scope: StreamScopeV1,
+    ) -> tuple[PendingLocalNoticeV1, EventReceiptV1, LocalDeliveryV1 | None] | None:
+        """Read the immutable staging custody and current attempt state."""
+        with self._read_ctx() as conn:
+            # The state-meta receipts/witnesses are immutable. The only mutable
+            # member in the bundle is delivery status; commits use an exact CAS.
+            notice = self._read_local_ci_notice_on_conn(conn, scope)
+            if notice is None:
+                orphan = self._attention_read_optional_text_on_conn(
+                    conn, LOCAL_DELIVERY_PREFIX + attention_stream_scope_digest(scope),
+                )
+                if orphan is not None:
+                    raise AttentionStoreError("RECORD_INVALID", "orphan_local_delivery")
+                return None
+            event = self._attention_read_event_on_conn(conn, notice.event_sha256)
+            if event is None:
+                raise AttentionStoreError("RECORD_INVALID", "local_notice_event")
+            delivery, _ = self._read_local_delivery_on_conn(conn, notice)
+            return notice, event, delivery
+
+    def claim_local_ci_delivery(
+        self, scope: StreamScopeV1, expected: LocalDeliveryV1,
+    ) -> bool:
+        """One local attempt under current Watch/WorkItem; no I/O in transaction."""
+        if type(expected) is not LocalDeliveryV1 or expected.state is not LocalDeliveryState.IN_FLIGHT:
+            raise AttentionStoreError("INVALID_LOCAL_DELIVERY")
+        now_ms = expected.claimed_at_ms
+        key = LOCAL_DELIVERY_PREFIX + attention_stream_scope_digest(scope)
+
+        def _do(conn: sqlite3.Connection) -> bool:
+            notice = self._read_local_ci_notice_on_conn(conn, scope)
+            if (
+                notice is None
+                or notice.notice_id != expected.notice_id
+                or notice.arm.recipient_id != expected.recipient_id
+            ):
+                raise AttentionStoreError("LOCAL_DELIVERY_NOTICE_MISMATCH")
+            previous, _ = self._read_local_delivery_on_conn(conn, notice)
+            if previous is not None:
+                if previous.attempt_id != expected.attempt_id:
+                    raise AttentionStoreError("LOCAL_DELIVERY_BINDING_CONFLICT")
+                return False
+            if not self._local_notice_arm_is_current(conn, notice.arm, now_ms):
+                return False
+            cursor, _ = self._attention_read_cursor_on_conn(conn, scope)
+            event = self._attention_read_event_on_conn(conn, notice.event_sha256)
+            if cursor is None or event is None:
+                raise AttentionStoreError("RECORD_INVALID", "local_delivery_source")
+            message = render_staged_ci_message(scope, event)
+            if message is None or message_digest(message) != expected.message_sha256:
+                raise AttentionStoreError("LOCAL_DELIVERY_MESSAGE_MISMATCH")
+            facts = {f.key: f.value for f in event.event.facts}
+            if (
+                cursor.coverage is not EventCoverageState.COMPLETE
+                or cursor.token != f"github-ci-v1:{facts.get('attempt')}:{facts.get('conclusion')}"
+                or cursor.updated_at_ms > now_ms
+            ):
+                return False
+            self._attention_insert_on_conn(
+                conn, key, canonical_json(expected.to_dict()), expected.attempt_id,
+            )
+            return True
+
+        return self._execute_write(_do)
+
+    def settle_local_ci_delivery(
+        self, scope: StreamScopeV1, attempt_id: str, receipt: LocalAcceptanceV1 | None,
+    ) -> LocalDeliveryV1:
+        """Bind a previously performed lookup to this exact immutable attempt."""
+        _digest_identifier(attempt_id, "attempt_id")
+        key = LOCAL_DELIVERY_PREFIX + attention_stream_scope_digest(scope)
+
+        def _do(conn: sqlite3.Connection) -> LocalDeliveryV1:
+            notice = self._read_local_ci_notice_on_conn(conn, scope)
+            if notice is None:
+                raise AttentionStoreError("LOCAL_DELIVERY_NOTICE_MISMATCH")
+            prior, text = self._read_local_delivery_on_conn(conn, notice)
+            if prior is None or text is None or prior.attempt_id != attempt_id:
+                raise AttentionStoreError("LOCAL_DELIVERY_ATTEMPT_MISMATCH")
+            if prior.state is LocalDeliveryState.SINK_ACCEPTED and receipt is None:
+                return prior
+            updated = self._attention_contract(lambda: prior.settled(receipt))
+            if prior.state is LocalDeliveryState.SINK_ACCEPTED and updated != prior:
+                raise AttentionStoreError("LOCAL_ACCEPTANCE_BINDING_MISMATCH")
+            if updated != prior:
+                self._attention_cas_on_conn(conn, key, text, canonical_json(updated.to_dict()))
+            return updated
+
+        return self._execute_write(_do)
 
     @staticmethod
     def _attention_decode_review(
