@@ -1,19 +1,23 @@
-"""Run an offline attention tick or inspect its durable review inbox.
+"""Run one attention tick or inspect its durable review inbox.
 
-This command takes local metadata files, never fetches providers, and never
-starts a model, worker, notification, or tool run.
+The local tick and inbox are offline. The opt-in github-ci command only reads
+one explicitly selected PR head and workflow run. None starts a model, worker,
+notification, or tool run.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sqlite3
 import sys
+import time
 from pathlib import Path
 
 from .contracts import AttentionContractError
 from .event_records import PageRequestV1, StreamScopeV1
+from .github_ci import GitHubCITarget, poll_github_ci, read_github
 
 _MAX_INPUT_BYTES = 1_048_576
 
@@ -45,6 +49,12 @@ def main(argv: list[str] | None = None) -> int:
     inbox.add_argument("--stream", required=True)
     inbox.add_argument("--after")
     inbox.add_argument("--limit", type=int, default=100)
+    github = commands.add_parser("github-ci", help="Read one exact GitHub Actions run")
+    github.add_argument("--repository", required=True)
+    github.add_argument("--pr", type=int, required=True)
+    github.add_argument("--head", required=True)
+    github.add_argument("--workflow-id", type=int, required=True)
+    github.add_argument("--run-id", type=int, required=True)
     args = parser.parse_args(argv)
 
     from hermes_state import SessionDB
@@ -56,6 +66,10 @@ def main(argv: list[str] | None = None) -> int:
             raise AttentionContractError("ATTENTION_DB_NOT_FOUND")
         if args.verb == "tick":
             request = _page(args.page)
+        elif args.verb == "github-ci":
+            target = GitHubCITarget(
+                args.repository, args.pr, args.head, args.workflow_id, args.run_id
+            )
         else:
             scope = StreamScopeV1(args.provider, args.account, args.stream)
         db = SessionDB(db_path=args.db)
@@ -68,6 +82,15 @@ def main(argv: list[str] | None = None) -> int:
                     "current_cursor_revision": ingested.current_cursor.revision,
                     "replayed": ingested.replayed,
                 }
+            elif args.verb == "github-ci":
+                token = os.getenv("GH_TOKEN")
+                state, reviews = poll_github_ci(
+                    db,
+                    target,
+                    lambda path: read_github(path, token=token),
+                    now_ms=time.time_ns() // 1_000_000,
+                )
+                out = {"state": state, "scope": target.scope.to_dict()}
             else:
                 reviews = db.list_attention_reviews(
                     scope, after=args.after, limit=args.limit

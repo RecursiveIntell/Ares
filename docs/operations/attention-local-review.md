@@ -15,3 +15,36 @@ python -m ares_runtime.attention --db ./fixture.db inbox \
 The inbox is per stream. When paginating use the response's `next_after`; it is a lexical review ID, not a snapshot or a delivery checkpoint. Review records share SessionDB's retention model and are capped; reaching the cap refuses the whole write rather than advancing the cursor. A page already accepted via the lower-level cursor-only API cannot be retroactively supervised by replay, because its original Watch view is unknown.
 
 Not included: scheduling, a live source adapter and real coverage evidence, UI, delivery acknowledgement, retention/compaction policy, or worker dispatch. No model calls are made on either quiet or review paths.
+
+## Read one exact GitHub CI run
+
+The opt-in `github-ci` command is a one-shot read, not a background service.
+Select the repository, PR, exact 40-character PR head, numeric workflow ID,
+and numeric run ID. A private repository can use an existing `GH_TOKEN` with
+read access to pull requests and Actions. No token is needed for public reads
+within GitHub's unauthenticated limits. The command never puts the token or
+provider response body in the review. It will not follow redirects.
+
+```sh
+python -m ares_runtime.attention --db ./fixture.db github-ci \
+  --repository OWNER/REPO --pr PR_NUMBER --head EXACT_HEAD_SHA \
+  --workflow-id WORKFLOW_ID --run-id RUN_ID
+```
+
+Configure the existing WorkItem/Watch with provider `github`, repository in
+lowercase as the account, object type `actions_run`, event type
+`github_actions_completed`, and facts `pr`, `head`, `workflow`, and `run` set
+to the exact selection. First valid observation establishes a baseline without
+a retrospective wake. A terminal transition can match once per attempt.
+Known-terminal repetitions neither advance the cursor nor re-enqueue. A new
+attempt after a known terminal state can match again. If an attempt is missed
+or the GitHub response is incomplete or inconsistent, a gap is recorded
+without advancing the prior cursor. Persistent gaps that cannot be closed
+require explicit reconciliation; the command does not silently rebaseline.
+A closed PR or changed head is not retargeted.
+
+The recorded time is when this poll first observed the terminal state. The
+conclusion refers to the selected workflow, not merge eligibility or the
+applicable branch-required checks. No logs or job-level coverage are queried.
+This command reads GitHub only when invoked and never sends notifications.
+For endpoint semantics, see the [GitHub Actions REST documentation](https://docs.github.com/en/rest/actions/workflow-runs).
