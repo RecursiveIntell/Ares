@@ -72,6 +72,26 @@ def _patch_managed_uv(request):
 
 
 @pytest.fixture(autouse=True)
+def _protect_shared_checkout_recovery_markers(monkeypatch):
+    """Mock updates must not clear another test worker's recovery markers."""
+    from hermes_cli import main as hm
+
+    clear = hm._clear_marker_file
+
+    def clear_test_marker(path, *, label):
+        if path.parent == PROJECT_ROOT and label in (
+            "update-incomplete",
+            "lazy-refresh-incomplete",
+        ):
+            return
+        return clear(path, label=label)
+
+    # Writes already skip the source checkout under pytest. Leave real
+    # clearing intact for the tests that set PROJECT_ROOT to a temp checkout.
+    monkeypatch.setattr(hm, "_clear_marker_file", clear_test_marker)
+
+
+@pytest.fixture(autouse=True)
 def _patch_gateway_discovery():
     """Keep cmd_update's gateway auto-restart phase off this machine's gateways.
 
