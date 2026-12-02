@@ -965,6 +965,31 @@ class SessionAttentionMixin:
 
         return self._execute_write(_do)
 
+    def local_ci_loop_arm_is_current(
+        self, plan: LocalLoopPlanV1, *, now_ms: int,
+    ) -> bool:
+        """Check a reserved loop's current source authority without another charge."""
+        if type(plan) is not LocalLoopPlanV1:
+            raise AttentionStoreError("INVALID_LOCAL_LOOP_PLAN")
+        self._attention_contract(lambda: _timestamp(now_ms, "now_ms"))
+
+        def _do(conn: sqlite3.Connection) -> bool:
+            arm = self._read_local_notice_arm_on_conn(conn, plan.scope)
+            return (
+                arm is not None
+                and arm.recipient_id == plan.recipient_id
+                and self._local_notice_arm_is_current(conn, arm, now_ms)
+            )
+
+        # Keep the exact Watch and WorkItem reads on one snapshot, without
+        # reserving the writer slot or holding a transaction across I/O.
+        with self._read_ctx() as conn:
+            conn.execute("BEGIN")
+            try:
+                return _do(conn)
+            finally:
+                conn.rollback()
+
     def reserve_local_ci_loop_cycle(
         self, plan: LocalLoopPlanV1, *, now_ms: int,
     ) -> tuple[str, LocalLoopBudgetV1 | None]:
