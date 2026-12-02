@@ -264,8 +264,10 @@ local port. It does not publish the preview or change the standard dashboard.
 The preview does not claim feature parity. The browser adapter uses Ares's
 existing authenticated API and WebSocket; OS installation, native window/HUD
 operations, client-side file/process access, and protected native signing are
-not available. The preview does not imply that terminal, file/Git review,
-attachments, settings or approval parity is verified.
+not available. The preview supports artifact downloads and bounded host file previews. Terminal,
+Git review, uploads, settings and approval parity are not yet verified.
+Set `HERMES_DASHBOARD_FILES_ROOT` to a workspace you intend to share if you want
+the existing managed-file endpoints to refuse paths outside it.
 
 #### Connect from another device (private HTTPS)
 
