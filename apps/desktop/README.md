@@ -244,3 +244,25 @@ Remove-Item -Recurse -Force "$env:LOCALAPPDATA\hermes\hermes-agent\venv"
 MIT — see [LICENSE](../../LICENSE).
 
 Built by [Nous Research](https://nousresearch.com).
+
+### Browser-hosted Desktop preview (development only)
+
+This optional build uses the same renderer and routes as Electron Desktop. It
+installs a browser gateway adapter before the renderer is loaded; there is no
+change to Electron's preload. From the checkout root, with JS dependencies
+installed:
+
+```sh
+npm run build:browser-preview --workspace apps/desktop
+HERMES_WEB_DIST="$PWD/apps/desktop/dist-webapp" hermes dashboard --host 127.0.0.1 --port 0 --skip-build --no-open --print-launch-url
+```
+
+Open the one-use link printed by Ares on this computer. Do not share it. This
+serves the Desktop bundle instead of the management dashboard at that particular
+local port. It does not publish the preview or change the standard dashboard.
+
+The preview does not claim feature parity. The browser adapter uses Ares's
+existing authenticated API and WebSocket; OS installation, native window/HUD
+operations, client-side file/process access, and protected native signing are
+not available. The preview does not provide remote access, or imply that
+terminal, file/Git review, attachments, settings or approval parity is verified.
