@@ -46,6 +46,7 @@ from ares_runtime.attention.contracts import (
     EventCoverageState,
     WatchSpecV1,
     WatchState,
+    _timestamp,
 )
 from ares_runtime.attention.event_records import (
     CursorRecordV1,
@@ -60,8 +61,9 @@ from ares_runtime.attention.event_records import (
     opaque_cursor_token_digest,
 )
 from ares_runtime.attention.matcher import replay_events
+from ares_runtime.attention.outbox import LocalNoticeArmV1, PendingLocalNoticeV1
 from ares_runtime.attention.review import AttentionReviewV1
-from ares_runtime.attention.wake import evaluate_wakes
+from ares_runtime.attention.wake import WakeDisposition, evaluate_wakes
 from ares_runtime.attention.records import (
     EffectiveWatchState,
     WatchRecordV1,
@@ -78,6 +80,9 @@ CURSOR_PREFIX = "attention:cursor:"
 PAGE_PREFIX = "attention:page:"
 REVIEW_PREFIX = "attention:review:"
 SUPERVISED_PAGE_PREFIX = "attention:supervised_page:"
+LOCAL_NOTICE_ARM_PREFIX = "attention:local_notice_arm:"
+LOCAL_NOTICE_PREFIX = "attention:local_notice:"
+MAX_LOCAL_NOTICE_ARMS = 256
 
 MAX_WORK_ITEMS = 1024
 MAX_WATCHES = 2048
@@ -434,9 +439,17 @@ class SessionAttentionMixin:
         self,
         conn: sqlite3.Connection,
         request: PageRequestV1,
+        *,
+        _verified_github_ci_route: bool = False,
     ) -> PageIngestResultV1:
         if type(request) is not PageRequestV1:
             raise AttentionStoreError("INVALID_PAGE_REQUEST")
+        if (
+            not _verified_github_ci_route
+            and request.scope.provider_id == "github"
+            and self._read_local_notice_arm_on_conn(conn, request.scope) is not None
+        ):
+            raise AttentionStoreError("LOCAL_NOTICE_SCOPE_RESERVED")
         try:
             request_sha256 = request.request_sha256
             event_references = request.event_references
@@ -564,16 +577,23 @@ class SessionAttentionMixin:
     def supervise_attention_page(
         self,
         request: PageRequestV1,
+        *,
+        _verified_github_ci_route: bool = False,
     ) -> tuple[PageIngestResultV1, tuple[AttentionReviewV1, ...]]:
-        """Commit the cursor and matching mandatory review records together.
+        """Commit cursor and reviews together, optionally staging a local notice.
+
+        Only the exact-source GitHub adapter requests notice staging; generic
+        uploaded pages are metadata and never stage an intent.
 
         The store takes one Watch snapshot in the same write transaction.
         Old pages ingested through the lower-level API are not reinterpreted
         under newer Watches: replays need a retained supervisor record.
         Reported reviews are historical observations, not deliverable effects.
         """
-        if type(request) is not PageRequestV1:
+        if type(request) is not PageRequestV1 or type(_verified_github_ci_route) is not bool:
             raise AttentionStoreError("INVALID_PAGE_REQUEST")
+        if _verified_github_ci_route and request.scope.provider_id != "github":
+            raise AttentionStoreError("INVALID_LOCAL_NOTICE_SCOPE")
         scope_digest = attention_stream_scope_digest(request.scope)
         prefix = f"{REVIEW_PREFIX}{scope_digest}:"
         tick_key = f"{SUPERVISED_PAGE_PREFIX}{scope_digest}:{request.page_id}"
@@ -581,7 +601,9 @@ class SessionAttentionMixin:
         def _do(
             conn: sqlite3.Connection,
         ) -> tuple[PageIngestResultV1, tuple[AttentionReviewV1, ...]]:
-            ingested = self._ingest_attention_page_on_conn(conn, request)
+            ingested = self._ingest_attention_page_on_conn(
+                conn, request, _verified_github_ci_route=_verified_github_ci_route,
+            )
             previous = self._attention_read_optional_text_on_conn(conn, tick_key)
             if ingested.replayed:
                 if previous is None:
@@ -678,6 +700,10 @@ class SessionAttentionMixin:
                         conn, key, canonical_json(review.to_dict()), review.review_id
                     )
                     review_count += 1
+                    if _verified_github_ci_route and review.event_sha256 is not None:
+                        self._stage_local_notice_on_conn(
+                            conn, request.scope, review, now_ms=now_ms,
+                        )
                 reviews.append(review)
             self._attention_insert_on_conn(
                 conn,
@@ -691,6 +717,128 @@ class SessionAttentionMixin:
             return ingested, tuple(reviews)
 
         return self._attention_contract(lambda: self._execute_write(_do))
+
+    def _read_local_notice_arm_on_conn(
+        self, conn: sqlite3.Connection, scope: StreamScopeV1,
+    ) -> LocalNoticeArmV1 | None:
+        key = LOCAL_NOTICE_ARM_PREFIX + attention_stream_scope_digest(scope)
+        raw = self._attention_read_optional_text_on_conn(conn, key)
+        if raw is None:
+            return None
+        try:
+            arm = LocalNoticeArmV1.parse(json.loads(raw))
+            if arm.scope != scope:
+                raise ValueError("arm scope mismatch")
+        except (ValueError, RecursionError) as exc:
+            raise AttentionStoreError("RECORD_INVALID", "local_notice_arm") from exc
+        return arm
+
+    def _local_notice_arm_is_current(
+        self, conn: sqlite3.Connection, arm: LocalNoticeArmV1, now_ms: int,
+    ) -> bool:
+        watch, _, _ = self._read_watch_on_conn(conn, arm.watch_id)
+        work, _ = self._read_work_item_on_conn(conn, arm.work_item_id)
+        selectors = {fact.key: fact.value for fact in watch.required_facts}
+        exact_stream = (
+            f"ci-pr-{selectors['pr']}-head-{selectors['head']}"
+            f"-workflow-{selectors['workflow']}-run-{selectors['run']}"
+            if {"pr", "head", "workflow", "run"} <= selectors.keys()
+            else None
+        )
+        return (
+            exact_stream == arm.scope.stream_id
+            and watch.expectation_id == work.work_item_id
+            and watch.revision == arm.watch_revision
+            and work.revision == arm.work_item_revision
+            and watch.provider_id == arm.scope.provider_id
+            and watch.account_id == arm.scope.account_id
+            and watch.object_type == "actions_run"
+            and watch.event_type == "github_actions_completed"
+            and work.state is WorkItemState.ACTIVE
+            and watch.effective_state(now_ms) is EffectiveWatchState.ACTIVE
+            and now_ms >= max(watch.not_before_ms, watch.updated_at_ms, work.updated_at_ms)
+        )
+
+    def arm_local_ci_notice(
+        self, arm: LocalNoticeArmV1, *, now_ms: int,
+    ) -> LocalNoticeArmV1:
+        """Reserve one metadata-only local notice. No mutation of existing arms."""
+        if type(arm) is not LocalNoticeArmV1:
+            raise AttentionStoreError("INVALID_LOCAL_NOTICE_ARM")
+        self._attention_contract(lambda: _timestamp(now_ms, "now_ms"))
+        key = LOCAL_NOTICE_ARM_PREFIX + attention_stream_scope_digest(arm.scope)
+
+        def _do(conn: sqlite3.Connection) -> LocalNoticeArmV1:
+            if not self._local_notice_arm_is_current(conn, arm, now_ms):
+                raise AttentionStoreError("STALE_LOCAL_NOTICE_ARM")
+            existing = self._read_local_notice_arm_on_conn(conn, arm.scope)
+            if existing is not None:
+                if existing != arm:
+                    raise AttentionStoreError("LOCAL_NOTICE_ARM_CONFLICT")
+                return existing
+            cursor, _ = self._attention_read_cursor_on_conn(conn, arm.scope)
+            if cursor is not None:
+                raise AttentionStoreError("LOCAL_NOTICE_REQUIRES_FRESH_SCOPE")
+            if len(self._attention_keys_on_conn(conn, LOCAL_NOTICE_ARM_PREFIX)) >= MAX_LOCAL_NOTICE_ARMS:
+                raise AttentionStoreError("LIMIT_EXCEEDED", "local_notice_arms")
+            self._attention_insert_on_conn(conn, key, canonical_json(arm.to_dict()), arm.watch_id)
+            return arm
+
+        return self._execute_write(_do)
+
+    def _stage_local_notice_on_conn(
+        self, conn: sqlite3.Connection, scope: StreamScopeV1, review: AttentionReviewV1,
+        *, now_ms: int,
+    ) -> None:
+        if review.disposition is not WakeDisposition.MATCHED or review.event_sha256 is None:
+            return
+        arm = self._read_local_notice_arm_on_conn(conn, scope)
+        if arm is None or review.watch_ids != (arm.watch_id,) or review.stale_watch_ids:
+            return
+        if not self._local_notice_arm_is_current(conn, arm, now_ms):
+            return
+        key = LOCAL_NOTICE_PREFIX + review.scope_sha256
+        if self._attention_read_optional_text_on_conn(conn, key) is not None:
+            # The first result owns this one-shot scope. Validate stored custody
+            # before treating it as an existing pending notice.
+            self._read_local_ci_notice_on_conn(conn, scope)
+            return
+        event = self._attention_read_event_on_conn(conn, review.event_sha256)
+        if event is None:
+            raise AttentionStoreError("RECORD_INVALID", "local_notice_event")
+        notice = PendingLocalNoticeV1(arm, review.review_id, review.event_sha256, event.content_sha256)
+        self._attention_insert_on_conn(conn, key, canonical_json(notice.to_dict()), notice.notice_id)
+
+    def _read_local_ci_notice_on_conn(
+        self, conn: sqlite3.Connection, scope: StreamScopeV1,
+    ) -> PendingLocalNoticeV1 | None:
+        digest = attention_stream_scope_digest(scope)
+        raw = self._attention_read_optional_text_on_conn(conn, LOCAL_NOTICE_PREFIX + digest)
+        if raw is None:
+            return None
+        try:
+            notice = PendingLocalNoticeV1.parse(json.loads(raw))
+            if notice.arm != self._read_local_notice_arm_on_conn(conn, scope):
+                raise ValueError("notice arm mismatch")
+            review = self._attention_read_review(conn, REVIEW_PREFIX + digest + ":", notice.review_id)
+            event = self._attention_read_event_on_conn(conn, notice.event_sha256)
+            if (
+                review.disposition is not WakeDisposition.MATCHED
+                or review.watch_ids != (notice.arm.watch_id,)
+                or review.stale_watch_ids
+                or review.event_sha256 != notice.event_sha256
+                or event is None
+                or event.content_sha256 != notice.event_content_sha256
+            ):
+                raise ValueError("notice evidence mismatch")
+        except (ValueError, RecursionError) as exc:
+            raise AttentionStoreError("RECORD_INVALID", "local_notice") from exc
+        return notice
+
+    def read_local_ci_notice(self, scope: StreamScopeV1) -> PendingLocalNoticeV1 | None:
+        """Read exact offline custody, even if the Watch was later paused."""
+        with self._read_ctx() as conn:
+            return self._read_local_ci_notice_on_conn(conn, scope)
 
     @staticmethod
     def _attention_decode_review(
