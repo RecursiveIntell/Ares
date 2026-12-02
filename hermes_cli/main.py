@@ -11929,6 +11929,7 @@ def _is_electron_packaged_web_dist(path: str) -> bool:
 
 def cmd_dashboard(args):
     """Start the web UI server, or (with --stop/--status) manage running ones."""
+    browser_desktop = getattr(args, "browser_desktop", False)
     _token_file = getattr(args, "ssh_session_token_file", None)
     if _token_file and (
         getattr(args, "status", False) or getattr(args, "stop", False)
@@ -12010,7 +12011,7 @@ def cmd_dashboard(args):
         and os.environ.get("HERMES_DESKTOP") != "1"
     ):
         url = f"http://{args.host or '127.0.0.1'}:{args.port}/?profile={_launch_profile}"
-        if _dashboard_listening(args.host, args.port):
+        if not browser_desktop and _dashboard_listening(args.host, args.port):
             print(f"Machine dashboard already running on port {args.port}.")
             print(f"  Managing profile '{_launch_profile}': {url}")
             if not args.no_open:
@@ -12045,6 +12046,8 @@ def cmd_dashboard(args):
             reexec_argv.append("--insecure")
         if getattr(args, "skip_build", False):
             reexec_argv.append("--skip-build")
+        if browser_desktop:
+            reexec_argv.append("--browser-desktop")
         from tools.environments.local import build_subprocess_env
         # Exact env preservation: HERMES_HOME is explicitly pinned to the
         # machine root below — the factory must not re-inject a profile home.
@@ -12077,6 +12080,25 @@ def cmd_dashboard(args):
             sys.exit(proc.wait())
         else:
             os.execvpe(sys.executable, reexec_argv, env)
+
+    if browser_desktop:
+        from hermes_cli.browser_desktop import browser_desktop_paths
+        from hermes_cli.dashboard_auth.prefix import resolve_public_url
+        from hermes_constants import get_default_hermes_root
+
+        try:
+            dist, files_root = browser_desktop_paths(
+                PROJECT_ROOT,
+                host=args.host,
+                public_url=resolve_public_url(),
+                files_root=os.environ.get("HERMES_DASHBOARD_FILES_ROOT", "").strip(),
+                home=Path.home(),
+                agent_home=get_default_hermes_root(),
+            )
+        except (ValueError, OSError, RuntimeError) as exc:
+            raise SystemExit(str(exc)) from exc
+        os.environ["HERMES_WEB_DIST"] = str(dist)
+        os.environ["HERMES_DASHBOARD_FILES_ROOT"] = str(files_root)
 
     # Apply the final process/profile policy after dashboard routing, but before
     # importing the web server or opening dashboard state. Applying it before a

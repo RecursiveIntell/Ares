@@ -244,3 +244,56 @@ Remove-Item -Recurse -Force "$env:LOCALAPPDATA\hermes\hermes-agent\venv"
 MIT — see [LICENSE](../../LICENSE).
 
 Built by [Nous Research](https://nousresearch.com).
+
+### Launch the browser-hosted Desktop preview (opt in)
+
+This optional build uses the same renderer and routes as Electron Desktop. It
+installs a browser gateway adapter before the renderer is loaded; there is no
+change to Electron's preload. The managed Desktop `pack` command builds the
+browser bundle before Electron packaging. For development only, run
+`npm run build:browser-preview --workspace apps/desktop` from the checkout root
+with JS dependencies installed. Set `HERMES_DASHBOARD_FILES_ROOT` to an
+existing directory whose contents you intend to make available through the
+managed-file API, then start the preview:
+
+```sh
+HERMES_DASHBOARD_FILES_ROOT="$HOME/ares-browser-share" hermes dashboard --browser-desktop --host 127.0.0.1 --port 0 --no-open --print-launch-url
+```
+
+Open the one-use link printed by Ares on this computer. Do not share it. This
+serves the Desktop bundle instead of the management dashboard at that particular
+local port. It does not publish the preview or change the standard dashboard.
+
+The preview does not claim feature parity. The browser adapter uses Ares's
+existing authenticated API and WebSocket; OS installation, native window/HUD
+operations, client-side file/process access, and protected native signing are
+not available. The preview supports artifact downloads and bounded host file previews. Terminal,
+Git review, uploads, settings and approval parity are not yet verified.
+The preview launcher requires `HERMES_DASHBOARD_FILES_ROOT` to be a dedicated
+directory outside the agent directory; it refuses a root that contains the home
+or agent directory. This restriction applies to the managed-file API, not to
+the permissions of an agent or terminal running on the host.
+
+#### Connect from another device (private HTTPS)
+
+The web page controls Ares on the **host machine**. It does not grant access
+to the device running the browser.
+
+1. Configure an existing Ares dashboard sign-in provider, such as the password
+   provider (prefer `HERMES_DASHBOARD_BASIC_AUTH_USERNAME` and
+   `HERMES_DASHBOARD_BASIC_AUTH_PASSWORD_HASH`). Use a dedicated account
+   and restrict network access to intended users. Signed-in users have the
+   permissions of the Ares dashboard on that host.
+2. In the profile's Ares config set `dashboard.public_url` to the exact
+   HTTPS origin on which the browser will connect. Set
+   `dashboard.trusted_proxies` to only the address of the TLS proxy (normally
+   `127.0.0.1` for a same-machine proxy). Only root-path hosting is supported.
+3. Run the preview on `127.0.0.1` with a fixed port (such as `19129`) instead
+   of port 0. Use [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve)
+   (for example, `tailscale serve 19129`, not Funnel) to publish only to your
+   tailnet. For LAN, use a private HTTPS reverse proxy with a certificate
+   trusted by your clients, preserving Host and the HTTPS scheme and forwarding
+   WebSockets. Do not expose the Ares port directly or use plain LAN HTTP.
+4. On the other device open the HTTPS origin and sign in. Do not forward a
+   localhost launch link. The browser uses the existing dashboard session cookie
+   and a fresh short-lived gateway ticket on each WebSocket connection.

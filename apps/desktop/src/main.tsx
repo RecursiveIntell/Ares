@@ -39,7 +39,7 @@ installSelectionCopyColorGuard()
 // opted in (VITE_PERF_PROBE=1) — this lets the perf harness measure a real,
 // minified production renderer for representative absolute numbers. Normal
 // `npm run build` leaves the flag unset, so the probe never reaches users.
-if (import.meta.env.MODE !== 'production' || import.meta.env.VITE_PERF_PROBE === '1') {
+if (import.meta.env.DEV || import.meta.env.VITE_PERF_PROBE === '1') {
   import('./app/chat/perf-probe')
 }
 

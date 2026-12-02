@@ -105,6 +105,10 @@ def build_dashboard_parser(
     )
     _add_server_runtime_args(dashboard_parser)
     dashboard_parser.add_argument(
+        "--browser-desktop", action="store_true",
+        help="Use the release's opt-in Desktop browser bundle on loopback",
+    )
+    dashboard_parser.add_argument(
         "--no-open", action="store_true", help="Don't open browser automatically"
     )
     dashboard_parser.add_argument(
