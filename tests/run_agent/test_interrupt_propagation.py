@@ -135,39 +135,66 @@ class TestInterruptPropagationToChild(unittest.TestCase):
         assert is_interrupted() is False
 
     def test_interrupt_during_child_api_call_detected(self):
-        """Interrupt set during _interruptible_api_call is detected within 0.5s."""
+        """Interrupt a running worker without waiting for its provider response."""
+        from unittest.mock import patch
+
+        from agent import chat_completion_helpers
+
         child = self._make_bare_agent()
         child.api_mode = "chat_completions"
         child.log_prefix = ""
         child._client_kwargs = {"api_key": "test", "base_url": "http://localhost:1234"}
 
-        # Mock a slow API call
+        entered_provider = threading.Event()
+        release_provider = threading.Event()
+        returned_provider = threading.Event()
+        requested_at = []
+        observed_at = []
+        record_wait = chat_completion_helpers._record_interrupted_provider_wait
         mock_client = MagicMock()
-        def slow_api_call(**kwargs):
-            time.sleep(5)  # Would take 5s normally
+
+        def blocked_api_call(**kwargs):
+            entered_provider.set()
+            release_provider.wait(timeout=5)
+            returned_provider.set()
             return MagicMock()
-        mock_client.chat.completions.create = slow_api_call
+
+        mock_client.chat.completions.create = blocked_api_call
         mock_client.close = MagicMock()
         child.client = mock_client
 
-        # Set interrupt after 0.2s from another thread
-        def set_interrupt_later():
-            time.sleep(0.2)
-            child.interrupt("stop!")
-        t = threading.Thread(target=set_interrupt_later, daemon=True)
-        t.start()
+        def interrupt_after_dispatch():
+            if entered_provider.wait(timeout=5):
+                requested_at.append(time.monotonic())
+                child.interrupt("stop!")
 
-        start = time.monotonic()
+        def observe_interrupt(*args, **kwargs):
+            observed_at.append(time.monotonic())
+            return record_wait(*args, **kwargs)
+
+        t = threading.Thread(target=interrupt_after_dispatch, daemon=True)
+        t.start()
         try:
-            child._interruptible_api_call({"model": "test", "messages": []})
-            self.fail("Should have raised InterruptedError")
-        except InterruptedError:
-            elapsed = time.monotonic() - start
-            # Should detect within ~0.5s (0.2s delay + 0.3s poll interval)
-            assert elapsed < 1.0, f"Took {elapsed:.2f}s to detect interrupt (expected < 1.0s)"
+            with patch.object(
+                chat_completion_helpers, "_record_interrupted_provider_wait",
+                side_effect=observe_interrupt,
+            ), self.assertRaises(InterruptedError):
+                child._interruptible_api_call({"model": "test", "messages": []})
+            assert entered_provider.is_set()
+            # A fake provider has no socket to shut down. The worker can
+            # stay active through the diagnostic grace; the caller must
+            # still return before that provider returns.
+            assert not returned_provider.is_set()
         finally:
-            t.join(timeout=2)
+            release_provider.set()
+            t.join(timeout=5)
             set_interrupt(False)
+        assert returned_provider.wait(timeout=5)
+        assert len(requested_at) == len(observed_at) == 1
+        # Detect promptly; SDK setup and the separate transport diagnostic
+        # grace are not part of the observation latency.
+        latency = observed_at[0] - requested_at[0]
+        assert 0 <= latency < 1.0, f"Took {latency:.2f}s to observe interrupt"
 
     def test_concurrent_interrupt_propagation(self):
         """Simulates exact CLI flow: parent runs delegate in thread, main thread interrupts."""
