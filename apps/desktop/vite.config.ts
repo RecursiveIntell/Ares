@@ -101,9 +101,16 @@ const emojibaseAssets = () => ({
   }
 })
 
-export default defineConfig(({ command }) => ({
+export default defineConfig(({ command, mode }) => ({
   base: './',
-  plugins: [react(), babel({ presets: [compilerPreset()] }), tailwindcss(), emojibaseAssets()],
+  plugins: [
+    ...(mode === 'browser' ? [{
+      name: 'ares-browser-entry',
+      transformIndexHtml: { order: 'pre' as const, handler: (html: string) =>
+        html.replace('/src/main.tsx', '/src/browser-main.ts') }
+    }] : []),
+    react(), ...(mode === 'browser' ? [] : [babel({ presets: [compilerPreset()] })]), tailwindcss(), emojibaseAssets()
+  ],
   css: {
     // Pin an explicit (empty) PostCSS config. Tailwind is handled entirely by
     // `@tailwindcss/vite`, so the renderer needs no PostCSS plugins — and
@@ -130,7 +137,9 @@ export default defineConfig(({ command }) => ({
     // a handful of named vendor chunks loaded on first use, app-level dynamic
     // imports stay lazy, and the file count stays in the tens.
     chunkSizeWarningLimit: 25000,
-    rolldownOptions: {
+    reportCompressedSize: mode !== 'browser',
+    ...(mode === 'browser' ? { minify: false as const } : {}),
+    rolldownOptions: mode === 'browser' ? {} : {
       output: {
         advancedChunks: {
           groups: [

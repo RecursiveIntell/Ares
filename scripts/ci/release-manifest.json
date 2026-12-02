@@ -4,7 +4,7 @@
     "Libraries": {
       "url": "https://github.com/RecursiveIntell/Libraries.git",
       "ref": "refs/heads/main",
-      "commit": "128dd8d71abe8e2cfac2973ac0a444cd807093c9"
+      "commit": "947e0799ea0201282f8d83c1c98b439add397c5d"
     },
     "agent-memory-kits": {
       "url": "https://github.com/RecursiveIntell/agent-memory-kits.git",
