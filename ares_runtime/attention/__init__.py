@@ -28,6 +28,13 @@ from .records import (
     WorkItemRecordV1,
     WorkItemState,
 )
+from .wake import (
+    QUIET_DISPOSITIONS,
+    WakeBatchV1,
+    WakeDecisionV1,
+    WakeDisposition,
+    evaluate_wakes,
+)
 
 __all__ = [
     "AttentionContractError",
@@ -51,5 +58,10 @@ __all__ = [
     "WatchState",
     "WorkItemRecordV1",
     "WorkItemState",
+    "QUIET_DISPOSITIONS",
+    "WakeBatchV1",
+    "WakeDecisionV1",
+    "WakeDisposition",
+    "evaluate_wakes",
     "replay_events",
 ]
