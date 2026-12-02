@@ -116,3 +116,31 @@ journal looks for its receipt without starting a second attempt. A missing
 receipt is not permission to resend, reroute, or fall back to another
 destination. This does not install a scheduler or send to any external
 channel.
+
+## Run a bounded local supervisor
+
+After explicitly arming the fresh target and initializing the local journal,
+run the same fixed selectors in a foreground process:
+
+```sh
+python -m ares_runtime.attention --db ./fixture.db github-ci-loop-local \
+  --repository OWNER/REPO --pr PR_NUMBER --head EXACT_HEAD_SHA \
+  --workflow-id WORKFLOW_ID --run-id RUN_ID \
+  --journal ./notice-journal.db --journal-id JOURNAL_ID --recipient-id local-owner \
+  --deadline-ms UTC_UNIX_EPOCH_MILLISECONDS --interval-ms 10000 --max-cycles 18
+```
+
+The absolute deadline must be within 24 hours of the first run; the interval
+is 1 second to 1 hour, with 1–360 reserved cycles. Each cycle can make up to
+six read-only GitHub requests: three to observe the PR/run and up to three
+to verify a pending result before claiming delivery. Waiting and settling a
+previous attempt locally make no provider requests. Restart with the same
+arguments: reservations are charged before polling and a lost process does
+not reset the budget. A changed plan for that exact stream is refused.
+
+A deadline prevents starting new requests and ignores replies that arrive
+after it; this is not a process kill timer for a request already in flight.
+A claimed local effect may still settle. The loop stops on an accepted or
+unknown attempt, inactive Watch, changed head, or exhausted window/budget.
+It reports the last observed source state separately from why it stopped.
+No scheduler is installed and no external message is sent.

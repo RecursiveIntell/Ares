@@ -21,6 +21,7 @@ from .delivery import deliver_one_local_ci_notice
 from .event_records import PageRequestV1, StreamScopeV1
 from .github_ci import GitHubCITarget, poll_github_ci, read_github
 from .local_journal import LocalNoticeJournal
+from .local_loop import LocalLoopPlanV1, run_local_ci_loop
 from .outbox import LocalNoticeArmV1
 
 _MAX_INPUT_BYTES = 1_048_576
@@ -62,12 +63,17 @@ def main(argv: list[str] | None = None) -> int:
     arm.add_argument("--recipient-id", required=True, help="Local recipient label, not a delivery address")
     notice = commands.add_parser("github-ci-notice", help="Read one local pending notice")
     deliver = commands.add_parser("github-ci-deliver-local", help="Commit one notice to a separate local journal")
-    deliver.add_argument("--journal-id", required=True, help="Exact journal ID returned by journal-init")
+    loop = commands.add_parser("github-ci-loop-local", help="Run a bounded local CI supervisor in this process")
+    loop.add_argument("--deadline-ms", type=int, required=True, help="Absolute UTC Unix time in milliseconds")
+    loop.add_argument("--interval-ms", type=int, required=True)
+    loop.add_argument("--max-cycles", type=int, required=True)
+    for command in (deliver, loop):
+        command.add_argument("--journal-id", required=True, help="Exact journal ID returned by journal-init")
     init = commands.add_parser("journal-init", help="Explicitly create a local notice journal")
-    for command in (deliver, init):
+    for command in (deliver, loop, init):
         command.add_argument("--journal", type=Path, required=True)
         command.add_argument("--recipient-id", required=True)
-    for command in (github, arm, notice, deliver):
+    for command in (github, arm, notice, deliver, loop):
         command.add_argument("--repository", required=True)
         command.add_argument("--pr", type=int, required=True)
         command.add_argument("--head", required=True)
@@ -84,13 +90,13 @@ def main(argv: list[str] | None = None) -> int:
             raise AttentionContractError("ATTENTION_DB_NOT_FOUND")
         if args.verb == "tick":
             request = _page(args.page)
-        elif args.verb in {"github-ci", "github-ci-arm", "github-ci-notice", "github-ci-deliver-local"}:
+        elif args.verb in {"github-ci", "github-ci-arm", "github-ci-notice", "github-ci-deliver-local", "github-ci-loop-local"}:
             target = GitHubCITarget(
                 args.repository, args.pr, args.head, args.workflow_id, args.run_id
             )
         elif args.verb == "inbox":
             scope = StreamScopeV1(args.provider, args.account, args.stream)
-        if args.verb in {"journal-init", "github-ci-deliver-local"} and (
+        if args.verb in {"journal-init", "github-ci-deliver-local", "github-ci-loop-local"} and (
             args.journal.resolve() == args.db.resolve()
             or (args.journal.exists() and args.journal.samefile(args.db))
         ):
@@ -135,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
                     if attempt is not None else None
                 )}
                 reviews = ()
-            elif args.verb in {"journal-init", "github-ci-deliver-local"}:
+            elif args.verb in {"journal-init", "github-ci-deliver-local", "github-ci-loop-local"}:
                 journal = LocalNoticeJournal(
                     args.journal, args.recipient_id, create=args.verb == "journal-init",
                 )
@@ -146,11 +152,27 @@ def main(argv: list[str] | None = None) -> int:
                         if journal.sink_id != args.journal_id:
                             raise AttentionContractError("LOCAL_SINK_ID_MISMATCH")
                         token = os.getenv("GH_TOKEN")
-                        state = deliver_one_local_ci_notice(
-                            db, target, lambda path: read_github(path, token=token), journal,
-                            clock_ms=lambda: time.time_ns() // 1_000_000,
-                        )
-                        out = {"state": state, "scope": target.scope.to_dict()}
+                        def read(path: str) -> dict:
+                            return read_github(path, token=token)
+
+                        def clock_ms() -> int:
+                            return time.time_ns() // 1_000_000
+
+                        if args.verb == "github-ci-loop-local":
+                            plan = LocalLoopPlanV1(
+                                target.scope, journal.sink_id, journal.recipient_id,
+                                args.deadline_ms, args.interval_ms, args.max_cycles,
+                            )
+                            result = run_local_ci_loop(
+                                db, target, plan, read, journal, clock_ms=clock_ms,
+                                sleep_ms=lambda ms: time.sleep(ms / 1000),
+                            )
+                            out = {**result.to_dict(), "scope": target.scope.to_dict()}
+                        else:
+                            state = deliver_one_local_ci_notice(
+                                db, target, read, journal, clock_ms=clock_ms,
+                            )
+                            out = {"state": state, "scope": target.scope.to_dict()}
                 finally:
                     journal.close()
                 reviews = ()
