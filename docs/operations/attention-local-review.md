@@ -82,5 +82,37 @@ stage one. The notice and review commit together with the cursor, so the
 notice remains readable after a restart even if the next poll is quiet.
 The stored digest binds the observed event metadata, not the bytes of a
 future rendered message. The recipient is just a local label, not a delivery
-address. Reading an existing notice does not authorize dispatch. There is
-no scheduler, transport, acknowledgement, or resend here.
+address. Reading an existing notice does not authorize dispatch. Staging itself does not contact a destination.
+
+## Write to a local notice journal
+
+For an end-to-end **local** test, explicitly initialize a separate SQLite
+journal for the armed recipient label. This does not modify an existing
+unrecognized database. Keep the returned journal ID; a renamed or recreated
+file is not accepted unless its stored identity matches the selected ID.
+
+```sh
+python -m ares_runtime.attention --db ./fixture.db journal-init \
+  --journal ./notice-journal.db --recipient-id local-owner
+
+python -m ares_runtime.attention --db ./fixture.db github-ci-deliver-local \
+  --repository OWNER/REPO --pr PR_NUMBER --head EXACT_HEAD_SHA \
+  --workflow-id WORKFLOW_ID --run-id RUN_ID \
+  --journal ./notice-journal.db --journal-id JOURNAL_ID --recipient-id local-owner
+```
+
+The one-shot command checks the current PR and exact terminal run/attempt,
+then claims one immutable attempt under the current Watch and WorkItem
+revisions. GitHub checks are observations immediately before the local claim,
+not an atomic lock on GitHub. The attempt binds its recipient, journal, notice,
+and the hash of the locally rendered message. The journal stores a receipt
+independently from SessionDB. Use `github-ci-notice` to inspect the notice and
+the attempt state.
+
+`sink_accepted` means the local journal has a matching commit receipt, not
+that a person read an alert. A lost reply or process failure may leave the
+attempt `in_flight` or `unknown`. Running the same command against the same
+journal looks for its receipt without starting a second attempt. A missing
+receipt is not permission to resend, reroute, or fall back to another
+destination. This does not install a scheduler or send to any external
+channel.

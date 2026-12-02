@@ -1,8 +1,9 @@
 """Run one attention tick or inspect its durable review inbox.
 
 The local tick and inbox are offline. The opt-in github-ci command only reads
-one explicitly selected PR head and workflow run. None starts a model, worker,
-notification, or tool run.
+one explicitly selected PR head and workflow run. Local delivery is a separate
+explicit command and only writes a local journal. No command runs a model,
+starts a background service, or sends a message to an external destination.
 """
 
 from __future__ import annotations
@@ -16,8 +17,10 @@ import time
 from pathlib import Path
 
 from .contracts import AttentionContractError
+from .delivery import deliver_one_local_ci_notice
 from .event_records import PageRequestV1, StreamScopeV1
 from .github_ci import GitHubCITarget, poll_github_ci, read_github
+from .local_journal import LocalNoticeJournal
 from .outbox import LocalNoticeArmV1
 
 _MAX_INPUT_BYTES = 1_048_576
@@ -58,7 +61,13 @@ def main(argv: list[str] | None = None) -> int:
     arm.add_argument("--work-item-revision", type=int, required=True)
     arm.add_argument("--recipient-id", required=True, help="Local recipient label, not a delivery address")
     notice = commands.add_parser("github-ci-notice", help="Read one local pending notice")
-    for command in (github, arm, notice):
+    deliver = commands.add_parser("github-ci-deliver-local", help="Commit one notice to a separate local journal")
+    deliver.add_argument("--journal-id", required=True, help="Exact journal ID returned by journal-init")
+    init = commands.add_parser("journal-init", help="Explicitly create a local notice journal")
+    for command in (deliver, init):
+        command.add_argument("--journal", type=Path, required=True)
+        command.add_argument("--recipient-id", required=True)
+    for command in (github, arm, notice, deliver):
         command.add_argument("--repository", required=True)
         command.add_argument("--pr", type=int, required=True)
         command.add_argument("--head", required=True)
@@ -75,12 +84,17 @@ def main(argv: list[str] | None = None) -> int:
             raise AttentionContractError("ATTENTION_DB_NOT_FOUND")
         if args.verb == "tick":
             request = _page(args.page)
-        elif args.verb in {"github-ci", "github-ci-arm", "github-ci-notice"}:
+        elif args.verb in {"github-ci", "github-ci-arm", "github-ci-notice", "github-ci-deliver-local"}:
             target = GitHubCITarget(
                 args.repository, args.pr, args.head, args.workflow_id, args.run_id
             )
-        else:
+        elif args.verb == "inbox":
             scope = StreamScopeV1(args.provider, args.account, args.stream)
+        if args.verb in {"journal-init", "github-ci-deliver-local"} and (
+            args.journal.resolve() == args.db.resolve()
+            or (args.journal.exists() and args.journal.samefile(args.db))
+        ):
+            raise AttentionContractError("LOCAL_SINK_REQUIRES_SEPARATE_DB")
         db = SessionDB(db_path=args.db)
         try:
             if args.verb == "tick":
@@ -111,11 +125,34 @@ def main(argv: list[str] | None = None) -> int:
                 out = {"arm": record.to_dict()}
                 reviews = ()
             elif args.verb == "github-ci-notice":
-                pending = db.read_local_ci_notice(target.scope)
+                bundle = db.read_local_ci_notice_bundle(target.scope)
+                pending, _, attempt = bundle if bundle is not None else (None, None, None)
                 out = {"notice": (
                     {"notice_id": pending.notice_id, **pending.to_dict()}
                     if pending is not None else None
+                ), "delivery": (
+                    {"attempt_id": attempt.attempt_id, **attempt.to_dict()}
+                    if attempt is not None else None
                 )}
+                reviews = ()
+            elif args.verb in {"journal-init", "github-ci-deliver-local"}:
+                journal = LocalNoticeJournal(
+                    args.journal, args.recipient_id, create=args.verb == "journal-init",
+                )
+                try:
+                    if args.verb == "journal-init":
+                        out = {"journal_id": journal.sink_id, "recipient_id": journal.recipient_id}
+                    else:
+                        if journal.sink_id != args.journal_id:
+                            raise AttentionContractError("LOCAL_SINK_ID_MISMATCH")
+                        token = os.getenv("GH_TOKEN")
+                        state = deliver_one_local_ci_notice(
+                            db, target, lambda path: read_github(path, token=token), journal,
+                            clock_ms=lambda: time.time_ns() // 1_000_000,
+                        )
+                        out = {"state": state, "scope": target.scope.to_dict()}
+                finally:
+                    journal.close()
                 reviews = ()
             else:
                 reviews = db.list_attention_reviews(
