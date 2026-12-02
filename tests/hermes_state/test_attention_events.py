@@ -476,7 +476,9 @@ def test_two_connections_racing_same_cursor_have_one_winner_in_25_trials(tmp_pat
 
         verifier = SessionDB(db_path=path)
         try:
-            assert verifier.read_cursor(scope()).revision == 1
+            cursor = verifier.read_cursor(scope())
+            assert cursor is not None
+            assert cursor.revision == 1
             persisted_pages = [
                 verifier.read_page_witness(scope(), "race-a"),
                 verifier.read_page_witness(scope(), "race-b"),

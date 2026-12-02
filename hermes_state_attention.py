@@ -50,7 +50,6 @@ from ares_runtime.attention.contracts import (
 from ares_runtime.attention.event_records import (
     CursorRecordV1,
     EventReceiptV1,
-    EventReferenceV1,
     PageIngestResultV1,
     PageRequestV1,
     PageWitnessV1,
