@@ -59,6 +59,9 @@ from ares_runtime.attention.event_records import (
     attention_stream_scope_digest,
     opaque_cursor_token_digest,
 )
+from ares_runtime.attention.matcher import replay_events
+from ares_runtime.attention.review import AttentionReviewV1
+from ares_runtime.attention.wake import evaluate_wakes
 from ares_runtime.attention.records import (
     EffectiveWatchState,
     WatchRecordV1,
@@ -73,6 +76,8 @@ WATCH_PREFIX = "attention:watch:"
 EVENT_PREFIX = "attention:event:"
 CURSOR_PREFIX = "attention:cursor:"
 PAGE_PREFIX = "attention:page:"
+REVIEW_PREFIX = "attention:review:"
+SUPERVISED_PAGE_PREFIX = "attention:supervised_page:"
 
 MAX_WORK_ITEMS = 1024
 MAX_WATCHES = 2048
@@ -80,6 +85,7 @@ MAX_WATCHES_PER_WORK_ITEM = 64
 MAX_EVENT_RECEIPTS = 16_384
 MAX_CURSORS = 1_024
 MAX_PAGE_WITNESSES = 8_192
+MAX_REVIEWS = 16_384
 
 
 class AttentionStoreError(RuntimeError):
@@ -420,6 +426,15 @@ class SessionAttentionMixin:
         revision and visible coverage still advance for the recorded witness.
         This method has no provider or external-effect path.
         """
+        return self._execute_write(
+            lambda conn: self._ingest_attention_page_on_conn(conn, request)
+        )
+
+    def _ingest_attention_page_on_conn(
+        self,
+        conn: sqlite3.Connection,
+        request: PageRequestV1,
+    ) -> PageIngestResultV1:
         if type(request) is not PageRequestV1:
             raise AttentionStoreError("INVALID_PAGE_REQUEST")
         try:
@@ -430,130 +445,303 @@ class SessionAttentionMixin:
         cursor_key = attention_cursor_key(request.scope)
         page_key = attention_page_key(request.scope, request.page_id)
 
-        def _do(conn: sqlite3.Connection) -> PageIngestResultV1:
-            stored_page_text = self._attention_read_optional_text_on_conn(
-                conn, page_key
+        stored_page_text = self._attention_read_optional_text_on_conn(conn, page_key)
+        if stored_page_text is not None:
+            stored_page = self._attention_decode_page(
+                page_key, stored_page_text, request.scope, request.page_id
             )
-            if stored_page_text is not None:
-                stored_page = self._attention_decode_page(
-                    page_key, stored_page_text, request.scope, request.page_id
-                )
-                if stored_page.request_sha256 != request_sha256:
-                    raise AttentionStoreError("PAGE_IDENTITY_CONFLICT", request.page_id)
-                return self._attention_replayed_page_result_on_conn(
-                    conn, request, stored_page
-                )
+            if stored_page.request_sha256 != request_sha256:
+                raise AttentionStoreError("PAGE_IDENTITY_CONFLICT", request.page_id)
+            return self._attention_replayed_page_result_on_conn(
+                conn, request, stored_page
+            )
 
-            current_cursor, current_cursor_text = self._attention_read_cursor_on_conn(
-                conn, request.scope
+        current_cursor, current_cursor_text = self._attention_read_cursor_on_conn(
+            conn, request.scope
+        )
+        current_revision = 0 if current_cursor is None else current_cursor.revision
+        self._attention_expected_cursor(
+            current_revision, request.expected_cursor_revision, request.page_id
+        )
+        prior_token = None if current_cursor is None else current_cursor.token
+        prior_revision = current_revision
+        if (
+            current_cursor is not None
+            and request.recorded_at_ms < current_cursor.updated_at_ms
+        ):
+            raise AttentionStoreError("TIME_REGRESSION", request.page_id)
+
+        pending_receipts: list[EventReceiptV1] = []
+        inserted_events = 0
+        for reference in event_references:
+            source_event = next(
+                event
+                for event in request.events
+                if attention_event_identity_digest(event.identity)
+                == reference.identity_sha256
             )
-            current_revision = 0 if current_cursor is None else current_cursor.revision
-            self._attention_expected_cursor(
-                current_revision, request.expected_cursor_revision, request.page_id
+            receipt, is_new = self._attention_event_receipt_on_conn(
+                conn, source_event, request.recorded_at_ms
             )
-            prior_token = None if current_cursor is None else current_cursor.token
-            prior_revision = current_revision
+            if receipt.content_sha256 != reference.content_sha256:
+                raise AttentionStoreError(
+                    "EVENT_IDENTITY_CONFLICT", reference.identity_sha256
+                )
+            pending_receipts.append(receipt)
+            inserted_events += int(is_new)
+
+        event_keys = self._attention_keys_on_conn(conn, EVENT_PREFIX)
+        if len(event_keys) + inserted_events > MAX_EVENT_RECEIPTS:
+            raise AttentionStoreError("LIMIT_EXCEEDED", "event_receipts")
+        if (
+            current_cursor is None
+            and len(self._attention_keys_on_conn(conn, CURSOR_PREFIX)) >= MAX_CURSORS
+        ):
+            raise AttentionStoreError("LIMIT_EXCEEDED", "cursors")
+        if len(self._attention_keys_on_conn(conn, PAGE_PREFIX)) >= MAX_PAGE_WITNESSES:
+            raise AttentionStoreError("LIMIT_EXCEEDED", "page_witnesses")
+
+        next_token = (
+            request.next_cursor_token
+            if request.coverage is EventCoverageState.COMPLETE
+            else prior_token
+        )
+        next_cursor = CursorRecordV1(
+            scope=request.scope,
+            token=next_token,
+            revision=prior_revision + 1,
+            coverage=request.coverage,
+            updated_at_ms=request.recorded_at_ms,
+        )
+        witness = PageWitnessV1.create(
+            scope=request.scope,
+            page_id=request.page_id,
+            expected_cursor_revision=request.expected_cursor_revision,
+            resulting_cursor_revision=next_cursor.revision,
+            prior_cursor_token_sha256=opaque_cursor_token_digest(prior_token),
+            resulting_cursor_token_sha256=opaque_cursor_token_digest(next_token),
+            coverage=request.coverage,
+            event_references=event_references,
+            request_sha256=request_sha256,
+            recorded_at_ms=request.recorded_at_ms,
+        )
+
+        for receipt in pending_receipts:
             if (
-                current_cursor is not None
-                and request.recorded_at_ms < current_cursor.updated_at_ms
-            ):
-                raise AttentionStoreError("TIME_REGRESSION", request.page_id)
-
-            pending_receipts: list[EventReceiptV1] = []
-            inserted_events = 0
-            for reference in event_references:
-                source_event = next(
-                    event
-                    for event in request.events
-                    if attention_event_identity_digest(event.identity)
-                    == reference.identity_sha256
+                self._attention_read_optional_text_on_conn(
+                    conn, _attention_event_key_from_digest(receipt.identity_sha256)
                 )
-                receipt, is_new = self._attention_event_receipt_on_conn(
-                    conn, source_event, request.recorded_at_ms
-                )
-                if receipt.content_sha256 != reference.content_sha256:
-                    raise AttentionStoreError(
-                        "EVENT_IDENTITY_CONFLICT", reference.identity_sha256
-                    )
-                pending_receipts.append(receipt)
-                inserted_events += int(is_new)
-
-            event_keys = self._attention_keys_on_conn(conn, EVENT_PREFIX)
-            if len(event_keys) + inserted_events > MAX_EVENT_RECEIPTS:
-                raise AttentionStoreError("LIMIT_EXCEEDED", "event_receipts")
-            if (
-                current_cursor is None
-                and len(self._attention_keys_on_conn(conn, CURSOR_PREFIX))
-                >= MAX_CURSORS
+                is None
             ):
-                raise AttentionStoreError("LIMIT_EXCEEDED", "cursors")
-            if (
-                len(self._attention_keys_on_conn(conn, PAGE_PREFIX))
-                >= MAX_PAGE_WITNESSES
-            ):
-                raise AttentionStoreError("LIMIT_EXCEEDED", "page_witnesses")
-
-            next_token = (
-                request.next_cursor_token
-                if request.coverage is EventCoverageState.COMPLETE
-                else prior_token
-            )
-            next_cursor = CursorRecordV1(
-                scope=request.scope,
-                token=next_token,
-                revision=prior_revision + 1,
-                coverage=request.coverage,
-                updated_at_ms=request.recorded_at_ms,
-            )
-            witness = PageWitnessV1.create(
-                scope=request.scope,
-                page_id=request.page_id,
-                expected_cursor_revision=request.expected_cursor_revision,
-                resulting_cursor_revision=next_cursor.revision,
-                prior_cursor_token_sha256=opaque_cursor_token_digest(prior_token),
-                resulting_cursor_token_sha256=opaque_cursor_token_digest(next_token),
-                coverage=request.coverage,
-                event_references=event_references,
-                request_sha256=request_sha256,
-                recorded_at_ms=request.recorded_at_ms,
-            )
-
-            for receipt in pending_receipts:
-                if (
-                    self._attention_read_optional_text_on_conn(
-                        conn, _attention_event_key_from_digest(receipt.identity_sha256)
-                    )
-                    is None
-                ):
-                    self._attention_insert_on_conn(
-                        conn,
-                        _attention_event_key_from_digest(receipt.identity_sha256),
-                        canonical_json(receipt.to_dict()),
-                        receipt.identity_sha256,
-                    )
-            self._attention_insert_on_conn(
-                conn, page_key, canonical_json(witness.to_dict()), request.page_id
-            )
-            cursor_text = canonical_json(next_cursor.to_dict())
-            if current_cursor_text is None:
                 self._attention_insert_on_conn(
                     conn,
-                    cursor_key,
-                    cursor_text,
-                    attention_stream_scope_digest(request.scope),
+                    _attention_event_key_from_digest(receipt.identity_sha256),
+                    canonical_json(receipt.to_dict()),
+                    receipt.identity_sha256,
                 )
-            else:
-                self._attention_cas_on_conn(
-                    conn, cursor_key, current_cursor_text, cursor_text
-                )
-            return PageIngestResultV1(
-                current_cursor=next_cursor,
-                page_witness=witness,
-                event_receipts=tuple(pending_receipts),
-                replayed=False,
+        self._attention_insert_on_conn(
+            conn, page_key, canonical_json(witness.to_dict()), request.page_id
+        )
+        cursor_text = canonical_json(next_cursor.to_dict())
+        if current_cursor_text is None:
+            self._attention_insert_on_conn(
+                conn,
+                cursor_key,
+                cursor_text,
+                attention_stream_scope_digest(request.scope),
             )
+        else:
+            self._attention_cas_on_conn(
+                conn, cursor_key, current_cursor_text, cursor_text
+            )
+        return PageIngestResultV1(
+            current_cursor=next_cursor,
+            page_witness=witness,
+            event_receipts=tuple(pending_receipts),
+            replayed=False,
+        )
 
-        return self._execute_write(_do)
+    def supervise_attention_page(
+        self,
+        request: PageRequestV1,
+    ) -> tuple[PageIngestResultV1, tuple[AttentionReviewV1, ...]]:
+        """Commit the cursor and matching mandatory review records together.
+
+        The store takes one Watch snapshot in the same write transaction.
+        Old pages ingested through the lower-level API are not reinterpreted
+        under newer Watches: replays need a retained supervisor record.
+        Reported reviews are historical observations, not deliverable effects.
+        """
+        if type(request) is not PageRequestV1:
+            raise AttentionStoreError("INVALID_PAGE_REQUEST")
+        scope_digest = attention_stream_scope_digest(request.scope)
+        prefix = f"{REVIEW_PREFIX}{scope_digest}:"
+        tick_key = f"{SUPERVISED_PAGE_PREFIX}{scope_digest}:{request.page_id}"
+
+        def _do(
+            conn: sqlite3.Connection,
+        ) -> tuple[PageIngestResultV1, tuple[AttentionReviewV1, ...]]:
+            ingested = self._ingest_attention_page_on_conn(conn, request)
+            previous = self._attention_read_optional_text_on_conn(conn, tick_key)
+            if ingested.replayed:
+                if previous is None:
+                    raise AttentionStoreError("PAGE_NOT_SUPERVISED", request.page_id)
+                try:
+                    tick_row = json.loads(previous)
+                    if (
+                        type(tick_row) is not dict
+                        or set(tick_row) != {"reviews", "page_sha256"}
+                        or tick_row["page_sha256"]
+                        != ingested.page_witness.request_sha256
+                    ):
+                        raise ValueError("invalid supervised page")
+                    ids = tick_row["reviews"]
+                    if (
+                        type(ids) is not list
+                        or len(ids) > len(request.events) + 1
+                        or any(type(i) is not str for i in ids)
+                        or len(ids) != len(set(ids))
+                    ):
+                        raise ValueError("invalid review references")
+                    reviews = tuple(
+                        self._attention_read_review(conn, prefix, review_id)
+                        for review_id in ids
+                    )
+                except ValueError as exc:
+                    raise AttentionStoreError(
+                        "RECORD_INVALID", "supervised_page"
+                    ) from exc
+                if (
+                    request.coverage is not EventCoverageState.COMPLETE
+                    and len(reviews) != 1
+                ) or any(review.coverage is not request.coverage for review in reviews):
+                    raise AttentionStoreError(
+                        "RECORD_INVALID", "supervised_page_coverage"
+                    )
+                observed = {r.identity_sha256 for r in ingested.event_receipts}
+                if any(
+                    (
+                        r.page_id != request.page_id
+                        if r.event_sha256 is None
+                        else r.event_sha256 not in observed
+                    )
+                    for r in reviews
+                ):
+                    raise AttentionStoreError("RECORD_INVALID", "supervised_page_event")
+                return ingested, reviews
+            if previous is not None:
+                raise AttentionStoreError("RECORD_INVALID", "orphan_supervisor_record")
+            # Timestamp is caller-supplied just as for the underlying store.
+            now_ms = request.recorded_at_ms
+            watches = tuple(self._active_attention_specs_on_conn(conn, now_ms))
+            batch = evaluate_wakes(
+                replay_events(
+                    request.events,
+                    watches,
+                    evaluated_at_ms=now_ms,
+                    coverage=request.coverage,
+                ),
+                watches,
+                now_ms=now_ms,
+                matched_watches=watches,
+            )
+            reviews = []
+            review_count: int | None = None
+            for wake in batch.wake_items():
+                review = AttentionReviewV1.from_wake(
+                    wake,
+                    page_id=request.page_id,
+                    scope_sha256=scope_digest,
+                    event_sha256=(
+                        attention_event_identity_digest(wake.identity)
+                        if wake.identity is not None
+                        else None
+                    ),
+                    coverage=request.coverage,
+                    recorded_at_ms=now_ms,
+                )
+                key = prefix + review.review_id
+                stored = self._attention_read_optional_text_on_conn(conn, key)
+                if stored is not None:
+                    review = self._attention_decode_review(
+                        prefix, review.review_id, stored
+                    )
+                else:
+                    if review_count is None:
+                        review_count = conn.execute(
+                            "SELECT COUNT(*) FROM state_meta WHERE key >= ? AND key < ?",
+                            (REVIEW_PREFIX, _upper_bound(REVIEW_PREFIX)),
+                        ).fetchone()[0]
+                    if review_count >= MAX_REVIEWS:
+                        raise AttentionStoreError("LIMIT_EXCEEDED", "attention_reviews")
+                    self._attention_insert_on_conn(
+                        conn, key, canonical_json(review.to_dict()), review.review_id
+                    )
+                    review_count += 1
+                reviews.append(review)
+            self._attention_insert_on_conn(
+                conn,
+                tick_key,
+                canonical_json({
+                    "reviews": [r.review_id for r in reviews],
+                    "page_sha256": ingested.page_witness.request_sha256,
+                }),
+                request.page_id,
+            )
+            return ingested, tuple(reviews)
+
+        return self._attention_contract(lambda: self._execute_write(_do))
+
+    @staticmethod
+    def _attention_decode_review(
+        prefix: str, review_id: str, text: str
+    ) -> AttentionReviewV1:
+        try:
+            review = AttentionReviewV1.parse(json.loads(text))
+            if (
+                prefix != f"{REVIEW_PREFIX}{review.scope_sha256}:"
+                or review_id != review.review_id
+            ):
+                raise ValueError("review key mismatch")
+        except ValueError as exc:
+            raise AttentionStoreError("RECORD_INVALID", "attention_review") from exc
+        return review
+
+    def _attention_read_review(
+        self,
+        conn: sqlite3.Connection,
+        prefix: str,
+        review_id: str,
+    ) -> AttentionReviewV1:
+        _digest_identifier(review_id, "review_id")
+        text = self._attention_read_text_on_conn(
+            conn, prefix + review_id, "RECORD_INVALID", "missing_attention_review"
+        )
+        return self._attention_decode_review(prefix, review_id, text)
+
+    def list_attention_reviews(
+        self,
+        scope: StreamScopeV1,
+        *,
+        after: str | None = None,
+        limit: int = 100,
+    ) -> tuple[AttentionReviewV1, ...]:
+        """Read a bounded page in lexical review-id order; no acknowledgement."""
+        prefix = f"{REVIEW_PREFIX}{attention_stream_scope_digest(scope)}:"
+        lower = prefix if after is None else prefix + _digest_identifier(after, "after")
+        if type(limit) is not int or not 1 <= limit <= 256:
+            raise AttentionStoreError("INVALID_LIMIT", "attention_reviews")
+        with self._read_ctx() as conn:
+            rows = conn.execute(
+                "SELECT key, value FROM state_meta WHERE key > ? AND key < ? ORDER BY key LIMIT ?",
+                (lower, _upper_bound(prefix), limit),
+            ).fetchall()
+        return tuple(
+            self._attention_decode_review(
+                prefix, _cell(row, 0)[len(prefix) :], _cell(row, 1)
+            )
+            for row in rows
+        )
 
     def read_event(self, identity: SourceIdentityV1) -> EventReceiptV1:
         return self._attention_read_event(identity)
@@ -861,19 +1049,26 @@ class SessionAttentionMixin:
         than being skipped, because a silently shortened feed would read as
         "nothing to match".
         """
+        with self._read_ctx() as conn:
+            return self._active_attention_specs_on_conn(conn, now_ms)
+
+    def _active_attention_specs_on_conn(
+        self,
+        conn: sqlite3.Connection,
+        now_ms: int,
+    ) -> list[WatchSpecV1]:
         if type(now_ms) is not int or now_ms < 0:
             raise AttentionStoreError("INVALID_TIMESTAMP", "now_ms")
-        with self._read_ctx() as conn:
-            rows = conn.execute(
-                "SELECT key, value FROM state_meta "
-                "WHERE (key >= ? AND key < ?) OR (key >= ? AND key < ?) ORDER BY key",
-                (
-                    WATCH_PREFIX,
-                    _upper_bound(WATCH_PREFIX),
-                    WORK_ITEM_PREFIX,
-                    _upper_bound(WORK_ITEM_PREFIX),
-                ),
-            ).fetchall()
+        rows = conn.execute(
+            "SELECT key, value FROM state_meta "
+            "WHERE (key >= ? AND key < ?) OR (key >= ? AND key < ?) ORDER BY key",
+            (
+                WATCH_PREFIX,
+                _upper_bound(WATCH_PREFIX),
+                WORK_ITEM_PREFIX,
+                _upper_bound(WORK_ITEM_PREFIX),
+            ),
+        ).fetchall()
         active_items: set[str] = set()
         watches: list[WatchRecordV1] = []
         for row in rows:
