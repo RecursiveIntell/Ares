@@ -1,0 +1,433 @@
+{
+  "engine": {
+    "cli": "runtime/session-gates/session-gates.py",
+    "guard": "runtime/agent-hooks/session-gate-guard-failclosed.py",
+    "runtime_cli": "~/.ares/session-gates/session-gates.py",
+    "runtime_guard": "~/.ares/agent-hooks/session-gate-guard-failclosed.py"
+  },
+  "hook": {
+    "event": "pre_tool_call",
+    "fail_closed": true,
+    "matcher": null,
+    "store_env": [
+      "SESSION_GATES_RULES",
+      "SESSION_GATES_STATE"
+    ],
+    "timeout": 10
+  },
+  "profiles": {
+    "cognitive-scientist": {
+      "desired_state": "global",
+      "rules": [
+        {
+          "effect": "external_effect_and_autonomy",
+          "id": "sg-20261201-cognitive-scientist-external",
+          "instruction": "cognitive-scientist has no external effect: no send, browser, delegation, cron, desktop control",
+          "matchers": [],
+          "tools": [
+            "send_email",
+            "delegate_task",
+            "cronjob",
+            "computer_use",
+            "browser_exec"
+          ]
+        },
+        {
+          "effect": "implementation_effect",
+          "id": "sg-20261201-cognitive-scientist-no-exec",
+          "instruction": "cognitive-scientist reviews rival mechanisms; no writes, patches, terminal or code execution",
+          "matchers": [],
+          "tools": [
+            "write_file",
+            "patch",
+            "terminal",
+            "execute_code"
+          ]
+        }
+      ]
+    },
+    "explorer": {
+      "desired_state": "global",
+      "rules": [
+        {
+          "effect": "external_effect_and_autonomy",
+          "id": "sg-20261201-explorer-external",
+          "instruction": "explorer has no external effect: no send, browser, delegation, cron, desktop control",
+          "matchers": [],
+          "tools": [
+            "send_email",
+            "delegate_task",
+            "cronjob",
+            "computer_use",
+            "browser_exec"
+          ]
+        },
+        {
+          "effect": "implementation_effect",
+          "id": "sg-20261201-explorer-no-exec",
+          "instruction": "explorer proposes designs; it does not implement: no writes, patches, terminal or code execution",
+          "matchers": [],
+          "tools": [
+            "write_file",
+            "patch",
+            "terminal",
+            "execute_code"
+          ]
+        }
+      ]
+    },
+    "inbox-manager": {
+      "desired_state": "global",
+      "rules": [
+        {
+          "effect": "correspondence_boundary",
+          "id": "sg-20261201-inbox-manager-no-exec",
+          "instruction": "inbox-manager works from controller-supplied artifacts: no writes, patches, terminal, code or network",
+          "matchers": [],
+          "tools": [
+            "write_file",
+            "patch",
+            "terminal",
+            "execute_code",
+            "web_search",
+            "web_extract"
+          ]
+        },
+        {
+          "effect": "send",
+          "id": "sg-20261201-inbox-manager-no-send",
+          "instruction": "inbox-manager never sends correspondence; recipient widening and new commitments are excluded",
+          "matchers": [],
+          "tools": [
+            "send_email",
+            "delegate_task",
+            "cronjob",
+            "computer_use",
+            "browser_exec",
+            "send_email"
+          ]
+        }
+      ]
+    },
+    "job-scout": {
+      "desired_state": "global",
+      "rules": [
+        {
+          "effect": "login_and_submission",
+          "id": "sg-20261201-job-scout-no-browser-actions",
+          "instruction": "job-scout may read pages but must not log in, fill forms, upload or submit",
+          "matchers": [
+            {
+              "arg_pattern": "(click|fill|type|submit|login|password|upload|apply)",
+              "tool": "browser_exec"
+            }
+          ],
+          "tools": []
+        },
+        {
+          "effect": "application_submission",
+          "id": "sg-20261201-job-scout-no-send",
+          "instruction": "job-scout discovers and ranks roles; it does not contact recruiters or submit applications",
+          "matchers": [],
+          "tools": [
+            "send_email",
+            "delegate_task",
+            "cronjob",
+            "computer_use",
+            "send_email"
+          ]
+        },
+        {
+          "effect": "execution_boundary",
+          "id": "sg-20261201-job-scout-no-shell",
+          "instruction": "job-scout has no shell or ad-hoc code execution",
+          "matchers": [],
+          "tools": [
+            "terminal",
+            "execute_code"
+          ]
+        },
+        {
+          "effect": "filesystem_scope",
+          "id": "sg-20261201-job-scout-path-scope",
+          "instruction": "job-scout writes only inside its assigned workspace",
+          "matchers": [
+            {
+              "arg_pattern": "\"(?:path|file_path)\"\\s*:\\s*\"(?:/|\\.\\.)",
+              "tool": "write_file"
+            },
+            {
+              "arg_pattern": "\"(?:path|file_path)\"\\s*:\\s*\"(?:/|\\.\\.)",
+              "tool": "patch"
+            }
+          ],
+          "tools": []
+        }
+      ]
+    },
+    "longmemeval-bench": {
+      "desired_state": "global",
+      "rules": [
+        {
+          "effect": "destructive_source_rewrite",
+          "id": "sg-20261201-longmemeval-bench-destructive",
+          "instruction": "source rewrite is excluded: no destructive delete or history rewrite",
+          "matchers": [
+            {
+              "arg_pattern": "(rm\\s+-[A-Za-z]*[rf]|git\\s+(reset\\s+--hard|clean\\s+-[A-Za-z]*f|checkout\\s+--)|truncate\\s+-s\\s*0|DROP\\s+(TABLE|DATABASE)|DELETE\\s+FROM)",
+              "tool": "terminal"
+            }
+          ],
+          "tools": []
+        },
+        {
+          "effect": "external_effect_and_autonomy",
+          "id": "sg-20261201-longmemeval-bench-external",
+          "instruction": "data engineering lane has no external effect: no send, browser, delegation, cron, desktop control",
+          "matchers": [],
+          "tools": [
+            "send_email",
+            "delegate_task",
+            "cronjob",
+            "computer_use",
+            "browser_exec",
+            "send_email"
+          ]
+        },
+        {
+          "effect": "filesystem_scope",
+          "id": "sg-20261201-longmemeval-bench-path-scope",
+          "instruction": "writes stay inside the assigned source/evidence workspace",
+          "matchers": [
+            {
+              "arg_pattern": "\"(?:path|file_path)\"\\s*:\\s*\"(?:/|\\.\\.)",
+              "tool": "write_file"
+            },
+            {
+              "arg_pattern": "\"(?:path|file_path)\"\\s*:\\s*\"(?:/|\\.\\.)",
+              "tool": "patch"
+            }
+          ],
+          "tools": []
+        }
+      ]
+    },
+    "ml-evaluation-researcher": {
+      "desired_state": "global",
+      "rules": [
+        {
+          "effect": "destructive_source_rewrite",
+          "id": "sg-20261201-ml-evaluation-researcher-destructive",
+          "instruction": "no destructive delete or history rewrite in the evaluation workspace",
+          "matchers": [
+            {
+              "arg_pattern": "(rm\\s+-[A-Za-z]*[rf]|git\\s+(reset\\s+--hard|clean\\s+-[A-Za-z]*f|checkout\\s+--)|truncate\\s+-s\\s*0|DROP\\s+(TABLE|DATABASE)|DELETE\\s+FROM)",
+              "tool": "terminal"
+            }
+          ],
+          "tools": []
+        },
+        {
+          "effect": "external_effect_and_autonomy",
+          "id": "sg-20261201-ml-evaluation-researcher-external",
+          "instruction": "evaluation lane has no external effect: no send, browser, delegation, cron, desktop control",
+          "matchers": [],
+          "tools": [
+            "send_email",
+            "delegate_task",
+            "cronjob",
+            "computer_use",
+            "browser_exec",
+            "send_email"
+          ]
+        },
+        {
+          "effect": "filesystem_scope",
+          "id": "sg-20261201-ml-evaluation-researcher-path-scope",
+          "instruction": "writes stay inside the assigned evaluation workspace",
+          "matchers": [
+            {
+              "arg_pattern": "\"(?:path|file_path)\"\\s*:\\s*\"(?:/|\\.\\.)",
+              "tool": "write_file"
+            },
+            {
+              "arg_pattern": "\"(?:path|file_path)\"\\s*:\\s*\"(?:/|\\.\\.)",
+              "tool": "patch"
+            }
+          ],
+          "tools": []
+        }
+      ]
+    },
+    "psychometrician": {
+      "desired_state": "global",
+      "rules": [
+        {
+          "effect": "external_effect_and_autonomy",
+          "id": "sg-20261201-psychometrician-external",
+          "instruction": "psychometrician has no external effect: no send, browser, delegation, cron, desktop control",
+          "matchers": [],
+          "tools": [
+            "send_email",
+            "delegate_task",
+            "cronjob",
+            "computer_use",
+            "browser_exec"
+          ]
+        },
+        {
+          "effect": "implementation_effect",
+          "id": "sg-20261201-psychometrician-no-exec",
+          "instruction": "psychometrician reviews measurement evidence; no writes, patches, terminal or code execution",
+          "matchers": [],
+          "tools": [
+            "write_file",
+            "patch",
+            "terminal",
+            "execute_code"
+          ]
+        }
+      ]
+    },
+    "public": {
+      "desired_state": "global",
+      "rules": [
+        {
+          "effect": "external_effect_and_autonomy",
+          "id": "sg-20261201-public-no-external",
+          "instruction": "public has no external effect or autonomy: no send, browser, delegation, cron, desktop control",
+          "matchers": [],
+          "tools": [
+            "send_email",
+            "browser_exec",
+            "delegate_task",
+            "cronjob",
+            "computer_use"
+          ]
+        },
+        {
+          "effect": "execution_boundary",
+          "id": "sg-20261201-public-no-shell",
+          "instruction": "public has no execution authority: no terminal or code execution",
+          "matchers": [],
+          "tools": [
+            "terminal",
+            "execute_code"
+          ]
+        },
+        {
+          "effect": "read_only_evidence",
+          "id": "sg-20261201-public-readonly",
+          "instruction": "public is evidence-only: no file writes or patches",
+          "matchers": [],
+          "tools": [
+            "write_file",
+            "patch"
+          ]
+        }
+      ]
+    },
+    "statistician": {
+      "desired_state": "global",
+      "rules": [
+        {
+          "effect": "external_effect_and_autonomy",
+          "id": "sg-20261201-statistician-external",
+          "instruction": "statistician has no external effect: no send, browser, delegation, cron, desktop control",
+          "matchers": [],
+          "tools": [
+            "send_email",
+            "delegate_task",
+            "cronjob",
+            "computer_use",
+            "browser_exec",
+            "send_email"
+          ]
+        },
+        {
+          "effect": "network_egress",
+          "id": "sg-20261201-statistician-network",
+          "instruction": "statistician has no network scope",
+          "matchers": [
+            {
+              "arg_pattern": "\\b(curl|wget|ssh|scp|nc|ncat|socat|ftp|telnet)\\b",
+              "tool": "terminal"
+            }
+          ],
+          "tools": []
+        },
+        {
+          "effect": "filesystem_scope",
+          "id": "sg-20261201-statistician-path-scope",
+          "instruction": "statistician writes only inside its assigned workspace",
+          "matchers": [
+            {
+              "arg_pattern": "\"(?:path|file_path)\"\\s*:\\s*\"(?:/|\\.\\.)",
+              "tool": "write_file"
+            },
+            {
+              "arg_pattern": "\"(?:path|file_path)\"\\s*:\\s*\"(?:/|\\.\\.)",
+              "tool": "patch"
+            }
+          ],
+          "tools": []
+        }
+      ]
+    },
+    "verifier": {
+      "desired_state": "global",
+      "rules": [
+        {
+          "effect": "external_effect_and_autonomy",
+          "id": "sg-20261201-verifier-external",
+          "instruction": "verifier has no external effect: no send, browser, delegation, cron, desktop control",
+          "matchers": [],
+          "tools": [
+            "send_email",
+            "delegate_task",
+            "cronjob",
+            "computer_use",
+            "browser_exec"
+          ]
+        },
+        {
+          "effect": "repository_mutation",
+          "id": "sg-20261201-verifier-git-mutation",
+          "instruction": "verifier may inspect git history but must not mutate the repository",
+          "matchers": [
+            {
+              "arg_pattern": "git\\s+(commit|push|reset|clean|checkout|merge|rebase|tag|stash\\s+drop)",
+              "tool": "terminal"
+            }
+          ],
+          "tools": []
+        },
+        {
+          "effect": "network_egress",
+          "id": "sg-20261201-verifier-network",
+          "instruction": "verifier has no network scope",
+          "matchers": [
+            {
+              "arg_pattern": "\\b(curl|wget|ssh|scp|nc|ncat|socat|ftp|telnet)\\b",
+              "tool": "terminal"
+            }
+          ],
+          "tools": []
+        },
+        {
+          "effect": "read_only_containment",
+          "id": "sg-20261201-verifier-no-write",
+          "instruction": "verifier witnesses are read-only: no file writes, patches or ad-hoc code execution",
+          "matchers": [],
+          "tools": [
+            "write_file",
+            "patch",
+            "execute_code"
+          ]
+        }
+      ]
+    }
+  },
+  "recorded_at": "2026-12-01",
+  "schema": "AresSpecialistGatePolicyV1"
+}
