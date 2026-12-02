@@ -67,6 +67,7 @@ from ares_runtime.attention.event_records import (
     attention_stream_scope_digest,
     opaque_cursor_token_digest,
 )
+from ares_runtime.attention.local_loop import MAX_WINDOW_MS, LocalLoopBudgetV1, LocalLoopPlanV1
 from ares_runtime.attention.matcher import replay_events
 from ares_runtime.attention.outbox import LocalNoticeArmV1, PendingLocalNoticeV1
 from ares_runtime.attention.review import AttentionReviewV1
@@ -90,6 +91,7 @@ SUPERVISED_PAGE_PREFIX = "attention:supervised_page:"
 LOCAL_NOTICE_ARM_PREFIX = "attention:local_notice_arm:"
 LOCAL_NOTICE_PREFIX = "attention:local_notice:"
 LOCAL_DELIVERY_PREFIX = "attention:local_delivery:"
+LOCAL_LOOP_BUDGET_PREFIX = "attention:local_loop_budget:"
 MAX_LOCAL_NOTICE_ARMS = 256
 
 MAX_WORK_ITEMS = 1024
@@ -960,6 +962,58 @@ class SessionAttentionMixin:
             if updated != prior:
                 self._attention_cas_on_conn(conn, key, text, canonical_json(updated.to_dict()))
             return updated
+
+        return self._execute_write(_do)
+
+    def reserve_local_ci_loop_cycle(
+        self, plan: LocalLoopPlanV1, *, now_ms: int,
+    ) -> tuple[str, LocalLoopBudgetV1 | None]:
+        """Durably charge a bounded cycle before any read from the provider."""
+        if type(plan) is not LocalLoopPlanV1:
+            raise AttentionStoreError("INVALID_LOCAL_LOOP_PLAN")
+        self._attention_contract(lambda: _timestamp(now_ms, "now_ms"))
+        key = LOCAL_LOOP_BUDGET_PREFIX + attention_stream_scope_digest(plan.scope)
+
+        def _do(conn: sqlite3.Connection) -> tuple[str, LocalLoopBudgetV1 | None]:
+            text = self._attention_read_optional_text_on_conn(conn, key)
+            prior = None
+            if text is not None:
+                try:
+                    prior = LocalLoopBudgetV1.parse(json.loads(text))
+                    if prior.plan.scope != plan.scope:
+                        raise ValueError("budget scope mismatch")
+                except (ValueError, RecursionError) as exc:
+                    raise AttentionStoreError("RECORD_INVALID", "local_loop_budget") from exc
+                if prior.plan != plan:
+                    raise AttentionStoreError("LOCAL_LOOP_PLAN_CONFLICT")
+            notice = self._read_local_ci_notice_on_conn(conn, plan.scope)
+            if notice is not None and self._read_local_delivery_on_conn(conn, notice)[0] is not None:
+                return "reconcile_only", prior
+            if now_ms >= plan.deadline_ms:
+                return "deadline_reached", prior
+            if prior is None and plan.deadline_ms - now_ms > MAX_WINDOW_MS:
+                raise AttentionStoreError("LOCAL_LOOP_WINDOW_TOO_LONG")
+            arm = self._read_local_notice_arm_on_conn(conn, plan.scope)
+            if arm is None or arm.recipient_id != plan.recipient_id:
+                raise AttentionStoreError("LOCAL_LOOP_REQUIRES_MATCHING_ARM")
+            if not self._local_notice_arm_is_current(conn, arm, now_ms):
+                return "inactive_arm", prior
+            if prior is not None:
+                if now_ms < prior.last_cycle_ms:
+                    return "clock_regressed", prior
+                if prior.cycles_used >= plan.max_cycles:
+                    return "budget_exhausted", prior
+                if now_ms < prior.next_cycle_ms:
+                    return "waiting", prior
+                updated = prior.next(now_ms)
+            else:
+                updated = LocalLoopBudgetV1(plan, 1, now_ms)
+            payload = canonical_json(updated.to_dict())
+            if text is None:
+                self._attention_insert_on_conn(conn, key, payload, plan.scope.stream_id)
+            else:
+                self._attention_cas_on_conn(conn, key, text, payload)
+            return "reserved", updated
 
         return self._execute_write(_do)
 
