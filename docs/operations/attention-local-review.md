@@ -152,3 +152,11 @@ A claimed local effect may still settle. The loop stops on an accepted or
 unknown attempt, inactive Watch, changed head, or exhausted window/budget.
 It reports the last observed source state separately from why it stopped.
 No scheduler is installed and no external message is sent.
+
+The supervised loop checks the exact armed Watch and WorkItem around each
+provider read. A pause, cancellation, expiry, or revision change detected
+at that boundary stops further reads and discards the just-returned reply.
+An already-issued request cannot be recalled; there is no atomic lock
+between local authorization and remote dispatch. Checking does not reserve
+another cycle. Previously committed local receipts remain available for
+reconciliation without another provider request or a fresh send.

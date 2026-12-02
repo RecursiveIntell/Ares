@@ -23,6 +23,10 @@ class LocalLoopClockRegressed(Exception):
     """Clock fell back within a worker run; no more reads are allowed."""
 
 
+class LocalLoopArmInactive(Exception):
+    """Current scoped source authorization no longer matches this plan."""
+
+
 @dataclass(frozen=True)
 class LocalLoopPlanV1:
     scope: StreamScopeV1
@@ -130,6 +134,8 @@ class LocalLoopBudgetV1:
 
 
 class LocalLoopStore(LocalDeliveryStore, Protocol):
+    def local_ci_loop_arm_is_current(self, plan: LocalLoopPlanV1, *, now_ms: int) -> bool: ...
+
     def reserve_local_ci_loop_cycle(
         self,
         plan: LocalLoopPlanV1,
@@ -187,12 +193,19 @@ def run_local_ci_loop(
             raise LocalLoopDeadline()
         return now
 
-    def bounded_read(path: str) -> dict:
+    def check_read_authority() -> None:
+        now = within_window()
+        current = db.local_ci_loop_arm_is_current(plan, now_ms=now)
         within_window()
+        if not current:
+            raise LocalLoopArmInactive()
+
+    def bounded_read(path: str) -> dict:
+        check_read_authority()
         try:
             return read(path)
         finally:
-            within_window()
+            check_read_authority()
 
     def no_read(_: str) -> dict:
         raise AttentionContractError("LOCAL_LOOP_RECOVERY_WOULD_POLL")
@@ -237,6 +250,8 @@ def run_local_ci_loop(
             )
         except LocalLoopDeadline:
             return LocalLoopResult("deadline_reached", cycles_used, last_source)
+        except LocalLoopArmInactive:
+            return LocalLoopResult("inactive_arm", cycles_used, last_source)
         except LocalLoopClockRegressed:
             return LocalLoopResult("clock_regressed", cycles_used, last_source)
         if state not in {"no_notice", "coverage_unknown", "not_claimed"}:
