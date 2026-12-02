@@ -105,3 +105,17 @@ Typography is **opt-in per surface**, not global on layout shells — the app sh
 - `text-muted-foreground` is now wired to `--color-text-secondary`, so existing call sites stay correct, but new code should prefer the semantic name.
 - When you genuinely need a non-token color (icon de-emphasis on a chart, terminal foreground via inline style), keep alpha at `≥ 0.7` for any text.
 
+
+## Ares Workspace preview
+
+Open **Workspace** in a locally running dashboard. Pick an idle session from
+the latest 30 in the dashboard's running profile. It loads the saved transcript
+over the existing authenticated session API, and uses the existing
+authenticated gateway WebSocket for resume and streamed prompt submission.
+There is no second chat database, server, or terminal to configure. To hand the
+conversation back, wait for the turn to finish and resume the same session in
+Desktop against the same Ares profile. This is sequential handoff, not concurrent
+editing, and a lost connection never causes an automatic resend.
+
+This preview is loopback-only. It does not provide approval controls, native
+window controls, remote access, or full Desktop parity.
