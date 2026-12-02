@@ -35,6 +35,7 @@ operator repair path for a corrupt record (it is refused, never skipped).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 from collections.abc import Callable
@@ -42,8 +43,22 @@ from typing import Any
 
 from ares_runtime.attention.contracts import (
     AttentionContractError,
+    EventCoverageState,
     WatchSpecV1,
     WatchState,
+)
+from ares_runtime.attention.event_records import (
+    CursorRecordV1,
+    EventReceiptV1,
+    EventReferenceV1,
+    PageIngestResultV1,
+    PageRequestV1,
+    PageWitnessV1,
+    SourceIdentityV1,
+    StreamScopeV1,
+    attention_event_identity_digest,
+    attention_stream_scope_digest,
+    opaque_cursor_token_digest,
 )
 from ares_runtime.attention.records import (
     EffectiveWatchState,
@@ -56,10 +71,16 @@ from ares_runtime.attention.records import (
 
 WORK_ITEM_PREFIX = "attention:work_item:"
 WATCH_PREFIX = "attention:watch:"
+EVENT_PREFIX = "attention:event:"
+CURSOR_PREFIX = "attention:cursor:"
+PAGE_PREFIX = "attention:page:"
 
 MAX_WORK_ITEMS = 1024
 MAX_WATCHES = 2048
 MAX_WATCHES_PER_WORK_ITEM = 64
+MAX_EVENT_RECEIPTS = 16_384
+MAX_CURSORS = 1_024
+MAX_PAGE_WITNESSES = 8_192
 
 
 class AttentionStoreError(RuntimeError):
@@ -88,6 +109,56 @@ def attention_watch_parent_prefix(work_item_id: str) -> str:
 
 def attention_watch_key(work_item_id: str, watch_id: str) -> str:
     return attention_watch_parent_prefix(work_item_id) + _ident(watch_id)
+
+
+def _digest_identifier(value: str, field: str) -> str:
+    if (
+        type(value) is not str
+        or len(value) != 64
+        or any(char not in "0123456789abcdef" for char in value)
+    ):
+        raise AttentionStoreError("INVALID_DIGEST", field)
+    return value
+
+
+def attention_event_key(identity: SourceIdentityV1) -> str:
+    try:
+        return EVENT_PREFIX + attention_event_identity_digest(identity)
+    except AttentionContractError as exc:
+        raise AttentionStoreError("INVALID_EVENT_IDENTITY", exc.code) from exc
+
+
+def _attention_event_key_from_digest(identity_sha256: str) -> str:
+    return EVENT_PREFIX + _digest_identifier(identity_sha256, "identity_sha256")
+
+
+def attention_cursor_key(scope: object) -> str:
+    try:
+        if type(scope) is not StreamScopeV1:
+            raise AttentionContractError("INVALID_STREAM_SCOPE")
+        return CURSOR_PREFIX + attention_stream_scope_digest(scope)
+    except AttentionContractError as exc:
+        raise AttentionStoreError("INVALID_STREAM_SCOPE", exc.code) from exc
+
+
+def attention_page_scope_prefix(scope: object) -> str:
+    try:
+        if type(scope) is not StreamScopeV1:
+            raise AttentionContractError("INVALID_STREAM_SCOPE")
+        return PAGE_PREFIX + attention_stream_scope_digest(scope) + ":"
+    except AttentionContractError as exc:
+        raise AttentionStoreError("INVALID_STREAM_SCOPE", exc.code) from exc
+
+
+def attention_page_key(scope: object, page_id: str) -> str:
+    prefix = attention_page_scope_prefix(scope)
+    try:
+        page_identifier = identifier(page_id, "page_id")
+        page_digest = hashlib.sha256(page_identifier.encode("ascii")).hexdigest()
+    except (AttentionContractError, UnicodeEncodeError) as exc:
+        code = getattr(exc, "code", "INVALID_IDENTIFIER")
+        raise AttentionStoreError("INVALID_PAGE_ID", code) from exc
+    return prefix + page_digest
 
 
 def _split_watch_key(key: str) -> tuple[str, str] | None:
@@ -149,6 +220,352 @@ class SessionAttentionMixin:
                 "RECORD_INVALID", f"{watch_id}: KEY_RECORD_MISMATCH"
             )
         return record
+
+    @staticmethod
+    def _attention_decode_typed(
+        text: str,
+        parser: Any,
+        expected_key_identity: str,
+        record_identity: Callable[[Any], str],
+    ) -> Any:
+        try:
+            record = parser.parse(json.loads(text))
+            if record_identity(record) != expected_key_identity:
+                raise AttentionContractError("KEY_RECORD_MISMATCH")
+            if canonical_json(record.to_dict()) != text:
+                raise AttentionContractError("NOT_CANONICAL")
+        except (TypeError, ValueError, AttentionContractError) as exc:
+            detail = getattr(exc, "code", type(exc).__name__)
+            raise AttentionStoreError(
+                "RECORD_INVALID", f"{expected_key_identity}: {detail}"
+            ) from exc
+        return record
+
+    @staticmethod
+    def _attention_event_identity(record: EventReceiptV1) -> str:
+        return record.identity_sha256
+
+    @staticmethod
+    def _attention_cursor_identity(record: CursorRecordV1) -> str:
+        return attention_stream_scope_digest(record.scope)
+
+    @staticmethod
+    def _attention_page_identity(record: PageWitnessV1) -> str:
+        return (
+            attention_stream_scope_digest(record.scope)
+            + ":"
+            + hashlib.sha256(record.page_id.encode("ascii")).hexdigest()
+        )
+
+    def _attention_decode_event(self, key: str, text: str) -> EventReceiptV1:
+        digest = key[len(EVENT_PREFIX) :] if key.startswith(EVENT_PREFIX) else ""
+        _digest_identifier(digest, "event_key")
+        return self._attention_decode_typed(
+            text, EventReceiptV1, digest, self._attention_event_identity
+        )
+
+    def _attention_decode_cursor(
+        self, key: str, text: str, expected_scope: StreamScopeV1
+    ) -> CursorRecordV1:
+        digest = key[len(CURSOR_PREFIX) :] if key.startswith(CURSOR_PREFIX) else ""
+        _digest_identifier(digest, "cursor_key")
+        record = self._attention_decode_typed(
+            text, CursorRecordV1, digest, self._attention_cursor_identity
+        )
+        if record.scope != expected_scope:
+            raise AttentionStoreError("RECORD_INVALID", f"{digest}: SCOPE_MISMATCH")
+        return record
+
+    def _attention_decode_page(
+        self, key: str, text: str, expected_scope: StreamScopeV1, expected_page_id: str
+    ) -> PageWitnessV1:
+        prefix = attention_page_scope_prefix(expected_scope)
+        if not key.startswith(prefix):
+            raise AttentionStoreError("RECORD_INVALID", f"{key}: BAD_KEY")
+        suffix = key[len(prefix) :]
+        _digest_identifier(suffix, "page_key")
+        expected_identity = attention_stream_scope_digest(expected_scope) + ":" + suffix
+        record = self._attention_decode_typed(
+            text, PageWitnessV1, expected_identity, self._attention_page_identity
+        )
+        if record.scope != expected_scope or record.page_id != expected_page_id:
+            raise AttentionStoreError(
+                "RECORD_INVALID", f"{suffix}: KEY_RECORD_MISMATCH"
+            )
+        return record
+
+    def _attention_read_optional_text_on_conn(
+        self, conn: sqlite3.Connection, key: str
+    ) -> str | None:
+        row = conn.execute(
+            "SELECT value FROM state_meta WHERE key=?", (key,)
+        ).fetchone()
+        return None if row is None else _cell(row, 0)
+
+    def _attention_read_event_on_conn(
+        self, conn: sqlite3.Connection, identity_sha256: str
+    ) -> EventReceiptV1 | None:
+        key = _attention_event_key_from_digest(identity_sha256)
+        text = self._attention_read_optional_text_on_conn(conn, key)
+        return None if text is None else self._attention_decode_event(key, text)
+
+    def _attention_read_cursor_on_conn(
+        self, conn: sqlite3.Connection, scope: StreamScopeV1
+    ) -> tuple[CursorRecordV1 | None, str | None]:
+        key = attention_cursor_key(scope)
+        text = self._attention_read_optional_text_on_conn(conn, key)
+        if text is None:
+            return None, None
+        return self._attention_decode_cursor(key, text, scope), text
+
+    def _attention_read_page_on_conn(
+        self, conn: sqlite3.Connection, scope: StreamScopeV1, page_id: str
+    ) -> PageWitnessV1 | None:
+        key = attention_page_key(scope, page_id)
+        text = self._attention_read_optional_text_on_conn(conn, key)
+        return (
+            None
+            if text is None
+            else self._attention_decode_page(key, text, scope, page_id)
+        )
+
+    def _attention_replayed_page_result_on_conn(
+        self,
+        conn: sqlite3.Connection,
+        request: PageRequestV1,
+        witness: PageWitnessV1,
+    ) -> PageIngestResultV1:
+        cursor, _ = self._attention_read_cursor_on_conn(conn, request.scope)
+        if cursor is None or cursor.revision < witness.resulting_cursor_revision:
+            raise AttentionStoreError("RECORD_INVALID", "page_without_resulting_cursor")
+        receipts: list[EventReceiptV1] = []
+        for reference in witness.event_references:
+            receipt = self._attention_read_event_on_conn(
+                conn, reference.identity_sha256
+            )
+            if receipt is None or receipt.content_sha256 != reference.content_sha256:
+                raise AttentionStoreError(
+                    "RECORD_INVALID", "page_event_reference_mismatch"
+                )
+            receipts.append(receipt)
+        return PageIngestResultV1(
+            current_cursor=cursor,
+            page_witness=witness,
+            event_receipts=tuple(receipts),
+            replayed=True,
+        )
+
+    def _attention_contract_call(self, call: Callable[[], Any]) -> Any:
+        return self._attention_contract(call)
+
+    def _attention_event_receipt_on_conn(
+        self,
+        conn: sqlite3.Connection,
+        event: Any,
+        recorded_at_ms: int,
+    ) -> tuple[EventReceiptV1, bool]:
+        receipt = self._attention_contract_call(
+            lambda: EventReceiptV1.create(event, recorded_at_ms=recorded_at_ms)
+        )
+        key = _attention_event_key_from_digest(receipt.identity_sha256)
+        existing_text = self._attention_read_optional_text_on_conn(conn, key)
+        if existing_text is None:
+            return receipt, True
+        existing = self._attention_decode_event(key, existing_text)
+        if existing.content_sha256 != receipt.content_sha256:
+            raise AttentionStoreError(
+                "EVENT_IDENTITY_CONFLICT", receipt.identity_sha256
+            )
+        return existing, False
+
+    def _attention_read_event_receipts_for_request_on_conn(
+        self, conn: sqlite3.Connection, request: PageRequestV1
+    ) -> tuple[EventReceiptV1, ...]:
+        receipts: list[EventReceiptV1] = []
+        for reference in request.event_references:
+            receipt = self._attention_read_event_on_conn(
+                conn, reference.identity_sha256
+            )
+            if receipt is None or receipt.content_sha256 != reference.content_sha256:
+                raise AttentionStoreError(
+                    "RECORD_INVALID", "page_event_reference_mismatch"
+                )
+            receipts.append(receipt)
+        return tuple(receipts)
+
+    def _attention_read_page_witness(
+        self, scope: StreamScopeV1, page_id: str
+    ) -> PageWitnessV1 | None:
+        with self._read_ctx() as conn:
+            return self._attention_read_page_on_conn(conn, scope, page_id)
+
+    def _attention_read_cursor(self, scope: StreamScopeV1) -> CursorRecordV1 | None:
+        with self._read_ctx() as conn:
+            return self._attention_read_cursor_on_conn(conn, scope)[0]
+
+    def _attention_read_event(self, identity: SourceIdentityV1) -> EventReceiptV1:
+        identity_sha256 = self._attention_contract_call(
+            lambda: attention_event_identity_digest(identity)
+        )
+        with self._read_ctx() as conn:
+            receipt = self._attention_read_event_on_conn(conn, identity_sha256)
+        if receipt is None:
+            raise AttentionStoreError("EVENT_NOT_FOUND", identity_sha256)
+        return receipt
+
+    def ingest_event_page(self, request: PageRequestV1) -> PageIngestResultV1:
+        """Atomically persist immutable event receipts, page witness, and cursor CAS.
+
+        ``complete`` is only the caller/adapter's coverage assertion.  On any
+        other coverage state the opaque token is retained verbatim; the local
+        revision and visible coverage still advance for the recorded witness.
+        This method has no provider or external-effect path.
+        """
+        if type(request) is not PageRequestV1:
+            raise AttentionStoreError("INVALID_PAGE_REQUEST")
+        try:
+            request_sha256 = request.request_sha256
+            event_references = request.event_references
+        except AttentionContractError as exc:
+            raise AttentionStoreError(exc.code, str(exc)) from exc
+        cursor_key = attention_cursor_key(request.scope)
+        page_key = attention_page_key(request.scope, request.page_id)
+
+        def _do(conn: sqlite3.Connection) -> PageIngestResultV1:
+            stored_page_text = self._attention_read_optional_text_on_conn(
+                conn, page_key
+            )
+            if stored_page_text is not None:
+                stored_page = self._attention_decode_page(
+                    page_key, stored_page_text, request.scope, request.page_id
+                )
+                if stored_page.request_sha256 != request_sha256:
+                    raise AttentionStoreError("PAGE_IDENTITY_CONFLICT", request.page_id)
+                return self._attention_replayed_page_result_on_conn(
+                    conn, request, stored_page
+                )
+
+            current_cursor, current_cursor_text = self._attention_read_cursor_on_conn(
+                conn, request.scope
+            )
+            current_revision = 0 if current_cursor is None else current_cursor.revision
+            self._attention_expected_cursor(
+                current_revision, request.expected_cursor_revision, request.page_id
+            )
+            prior_token = None if current_cursor is None else current_cursor.token
+            prior_revision = current_revision
+            if (
+                current_cursor is not None
+                and request.recorded_at_ms < current_cursor.updated_at_ms
+            ):
+                raise AttentionStoreError("TIME_REGRESSION", request.page_id)
+
+            pending_receipts: list[EventReceiptV1] = []
+            inserted_events = 0
+            for reference in event_references:
+                source_event = next(
+                    event
+                    for event in request.events
+                    if attention_event_identity_digest(event.identity)
+                    == reference.identity_sha256
+                )
+                receipt, is_new = self._attention_event_receipt_on_conn(
+                    conn, source_event, request.recorded_at_ms
+                )
+                if receipt.content_sha256 != reference.content_sha256:
+                    raise AttentionStoreError(
+                        "EVENT_IDENTITY_CONFLICT", reference.identity_sha256
+                    )
+                pending_receipts.append(receipt)
+                inserted_events += int(is_new)
+
+            event_keys = self._attention_keys_on_conn(conn, EVENT_PREFIX)
+            if len(event_keys) + inserted_events > MAX_EVENT_RECEIPTS:
+                raise AttentionStoreError("LIMIT_EXCEEDED", "event_receipts")
+            if (
+                current_cursor is None
+                and len(self._attention_keys_on_conn(conn, CURSOR_PREFIX))
+                >= MAX_CURSORS
+            ):
+                raise AttentionStoreError("LIMIT_EXCEEDED", "cursors")
+            if (
+                len(self._attention_keys_on_conn(conn, PAGE_PREFIX))
+                >= MAX_PAGE_WITNESSES
+            ):
+                raise AttentionStoreError("LIMIT_EXCEEDED", "page_witnesses")
+
+            next_token = (
+                request.next_cursor_token
+                if request.coverage is EventCoverageState.COMPLETE
+                else prior_token
+            )
+            next_cursor = CursorRecordV1(
+                scope=request.scope,
+                token=next_token,
+                revision=prior_revision + 1,
+                coverage=request.coverage,
+                updated_at_ms=request.recorded_at_ms,
+            )
+            witness = PageWitnessV1.create(
+                scope=request.scope,
+                page_id=request.page_id,
+                expected_cursor_revision=request.expected_cursor_revision,
+                resulting_cursor_revision=next_cursor.revision,
+                prior_cursor_token_sha256=opaque_cursor_token_digest(prior_token),
+                resulting_cursor_token_sha256=opaque_cursor_token_digest(next_token),
+                coverage=request.coverage,
+                event_references=event_references,
+                request_sha256=request_sha256,
+                recorded_at_ms=request.recorded_at_ms,
+            )
+
+            for receipt in pending_receipts:
+                if (
+                    self._attention_read_optional_text_on_conn(
+                        conn, _attention_event_key_from_digest(receipt.identity_sha256)
+                    )
+                    is None
+                ):
+                    self._attention_insert_on_conn(
+                        conn,
+                        _attention_event_key_from_digest(receipt.identity_sha256),
+                        canonical_json(receipt.to_dict()),
+                        receipt.identity_sha256,
+                    )
+            self._attention_insert_on_conn(
+                conn, page_key, canonical_json(witness.to_dict()), request.page_id
+            )
+            cursor_text = canonical_json(next_cursor.to_dict())
+            if current_cursor_text is None:
+                self._attention_insert_on_conn(
+                    conn,
+                    cursor_key,
+                    cursor_text,
+                    attention_stream_scope_digest(request.scope),
+                )
+            else:
+                self._attention_cas_on_conn(
+                    conn, cursor_key, current_cursor_text, cursor_text
+                )
+            return PageIngestResultV1(
+                current_cursor=next_cursor,
+                page_witness=witness,
+                event_receipts=tuple(pending_receipts),
+                replayed=False,
+            )
+
+        return self._execute_write(_do)
+
+    def read_event(self, identity: SourceIdentityV1) -> EventReceiptV1:
+        return self._attention_read_event(identity)
+
+    def read_cursor(self, scope: StreamScopeV1) -> CursorRecordV1 | None:
+        return self._attention_read_cursor(scope)
+
+    def read_page_witness(
+        self, scope: StreamScopeV1, page_id: str
+    ) -> PageWitnessV1 | None:
+        return self._attention_read_page_witness(scope, page_id)
 
     def _attention_rows_on_conn(
         self, conn: sqlite3.Connection, prefix: str
@@ -277,6 +694,15 @@ class SessionAttentionMixin:
         current_revision: int, expected: object, ident: str
     ) -> None:
         if type(expected) is not int or expected < 1:
+            raise AttentionStoreError("INVALID_REVISION", ident)
+        if current_revision != expected:
+            raise AttentionStoreError("STALE_REVISION", ident)
+
+    @staticmethod
+    def _attention_expected_cursor(
+        current_revision: int, expected: object, ident: str
+    ) -> None:
+        if type(expected) is not int or expected < 0:
             raise AttentionStoreError("INVALID_REVISION", ident)
         if current_revision != expected:
             raise AttentionStoreError("STALE_REVISION", ident)
