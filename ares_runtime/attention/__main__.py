@@ -14,6 +14,7 @@ import os
 import sqlite3
 import sys
 import time
+from contextlib import ExitStack
 from pathlib import Path
 
 from .contracts import AttentionContractError
@@ -22,6 +23,7 @@ from .event_records import PageRequestV1, StreamScopeV1
 from .github_ci import GitHubCITarget, poll_github_ci, read_github
 from .local_journal import LocalNoticeJournal
 from .local_loop import LocalLoopPlanV1, run_local_ci_loop
+from .local_worker import local_worker
 from .outbox import LocalNoticeArmV1
 
 _MAX_INPUT_BYTES = 1_048_576
@@ -85,6 +87,7 @@ def main(argv: list[str] | None = None) -> int:
     from hermes_state_attention import AttentionStoreError
 
     out: dict[str, object]
+    resources = ExitStack()
     try:
         if not args.db.is_file():
             raise AttentionContractError("ATTENTION_DB_NOT_FOUND")
@@ -101,7 +104,10 @@ def main(argv: list[str] | None = None) -> int:
             or (args.journal.exists() and args.journal.samefile(args.db))
         ):
             raise AttentionContractError("LOCAL_SINK_REQUIRES_SEPARATE_DB")
-        db = SessionDB(db_path=args.db)
+        db_path = args.db
+        if args.verb == "github-ci-loop-local":
+            db_path = resources.enter_context(local_worker(db_path, args.journal))
+        db = SessionDB(db_path=db_path)
         try:
             if args.verb == "tick":
                 ingested, reviews = db.supervise_attention_page(request)
@@ -193,6 +199,8 @@ def main(argv: list[str] | None = None) -> int:
     except OSError, sqlite3.Error:
         print("ATTENTION_IO_ERROR", file=sys.stderr)
         return 2
+    finally:
+        resources.close()
 
     out["reviews"] = [{"review_id": r.review_id, **r.to_dict()} for r in reviews]
     print(json.dumps(out, ensure_ascii=True, sort_keys=True))
