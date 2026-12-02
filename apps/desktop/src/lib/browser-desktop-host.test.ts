@@ -6,6 +6,7 @@ import { installBrowserDesktopHost } from './browser-desktop-host'
 afterEach(() => {
   Reflect.deleteProperty(window, 'hermesDesktop')
   Reflect.deleteProperty(window, '__HERMES_SESSION_TOKEN__')
+  Reflect.deleteProperty(window, '__HERMES_AUTH_REQUIRED__')
   vi.unstubAllGlobals()
 })
 
@@ -38,4 +39,30 @@ it('only sends the launch token to the same Ares API and preserves explicit scop
   expect(new Headers(options.headers).get('X-Hermes-Session-Token')).toBe('unit-test-only')
   expect(window.hermesDesktop.productionPermit).toBeUndefined()
   expect(window.hermesDesktop.forgeApproval).toBeUndefined()
+})
+
+it('uses the signed-in browser session and asks for a new WebSocket ticket on every dial', async () => {
+  window.__HERMES_AUTH_REQUIRED__ = true
+  window.__HERMES_SESSION_TOKEN__ = 'must-not-use'
+  let issued = 0
+  const fetcher = vi.fn(async (_url: URL, _options: RequestInit) => Response.json({ ticket: `fixture-${++issued}` }))
+  vi.stubGlobal('fetch', fetcher)
+  installBrowserDesktopHost()
+  const connection = await window.hermesDesktop.getConnection()
+  expect(connection.token).toBe('')
+  expect(connection.wsUrl).toBe('')
+  expect(connection.authMode).toBe('oauth')
+  const first = new URL(await window.hermesDesktop.getGatewayWsUrl!() as string)
+  const second = new URL(await window.hermesDesktop.getGatewayWsUrl!() as string)
+  expect(first.searchParams.get('ticket')).toBe('fixture-1')
+  expect(second.searchParams.get('ticket')).toBe('fixture-2')
+  expect(first.searchParams.has('token')).toBe(false)
+  for (const [url, options] of fetcher.mock.calls) {
+    expect(url.pathname).toBe('/api/auth/ws-ticket')
+    expect(options.method).toBe('POST')
+    expect(options.credentials).toBe('same-origin')
+    expect(new Headers(options.headers).has('X-Hermes-Session-Token')).toBe(false)
+  }
+  fetcher.mockResolvedValueOnce(Response.json({}, { status: 401 }))
+  await expect(window.hermesDesktop.getGatewayWsUrl!()).rejects.toThrow('HTTP 401')
 })

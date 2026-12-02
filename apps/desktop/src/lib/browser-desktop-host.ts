@@ -13,9 +13,14 @@ export function installBrowserDesktopHost() {
   // Electron preload stays authoritative.
   if (window.hermesDesktop) return
   const host = window
-  const token = host.__HERMES_SESSION_TOKEN__
-  if (!token || host.__HERMES_AUTH_REQUIRED__ || host.__HERMES_BASE_PATH__) {
-    throw new Error('Open a local authenticated Ares Desktop browser launch link.')
+  const gated = host.__HERMES_AUTH_REQUIRED__ === true
+  const token = gated ? '' : (host.__HERMES_SESSION_TOKEN__ ?? '')
+  const loopback = ['127.0.0.1', '[::1]', 'localhost'].includes(location.hostname)
+  if (host.__HERMES_BASE_PATH__ || (!gated && (!loopback || !token))) {
+    throw new Error('Open an authenticated Ares Desktop browser link at the gateway root.')
+  }
+  if (gated && !loopback && location.protocol !== 'https:') {
+    throw new Error('Network access to Ares Desktop requires HTTPS.')
   }
 
   const requireLocalConnection = (connection?: string | null) => {
@@ -29,7 +34,8 @@ export function installBrowserDesktopHost() {
       throw new Error('Desktop browser requests must target this Ares gateway API.')
     }
     if (request.profile && !url.searchParams.has('profile')) url.searchParams.set('profile', request.profile)
-    const headers = new Headers({ 'X-Hermes-Session-Token': token })
+    const headers = new Headers()
+    if (!gated) headers.set('X-Hermes-Session-Token', token)
     let body: BodyInit | undefined
     if (request.upload) {
       const form = new FormData()
@@ -43,7 +49,7 @@ export function installBrowserDesktopHost() {
       method: request.method ?? 'GET',
       headers,
       body,
-      credentials: 'omit',
+      credentials: gated ? 'same-origin' : 'omit',
       redirect: 'error',
       cache: 'no-store',
       referrerPolicy: 'no-referrer',
@@ -53,12 +59,22 @@ export function installBrowserDesktopHost() {
     return await response.json() as T
   }
 
-  const ws = new URL('/api/ws', location.origin)
-  ws.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-  ws.searchParams.set('token', token)
+  const getGatewayWsUrl = async () => {
+    const ws = new URL('/api/ws', location.origin)
+    ws.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+    if (gated) {
+      const { ticket } = await api<{ ticket?: string }>({ path: '/api/auth/ws-ticket', method: 'POST' })
+      if (!ticket) throw new Error('Ares did not authorize a browser gateway connection.')
+      ws.searchParams.set('ticket', ticket)
+    } else {
+      ws.searchParams.set('token', token)
+    }
+    return ws.toString()
+  }
   const getConnection = async (profile?: string | null): Promise<HermesConnection> => ({
     baseUrl: location.origin,
-    wsUrl: ws.toString(),
+    wsUrl: gated ? '' : await getGatewayWsUrl(),
+    authMode: gated ? 'oauth' : 'token',
     token,
     isFullscreen: false,
     nativeOverlayWidth: 0,
@@ -73,6 +89,7 @@ export function installBrowserDesktopHost() {
   const bridge: Partial<Desktop> = {
     api,
     getConnection,
+    getGatewayWsUrl,
     getProfileRoutes: async (profiles) => profiles.map((profile) => ({
       connectionId: 'local', mode: 'local', profile, targetProfile: profile
     })),

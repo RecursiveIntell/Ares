@@ -4,11 +4,11 @@ import { initializeDashboardBootstrap } from '../../../web/src/lib/dashboard-boo
 import { installBrowserDesktopHost } from './lib/browser-desktop-host'
 
 async function boot() {
-  if (!['127.0.0.1', '[::1]', 'localhost'].includes(location.hostname)) {
-    throw new Error('This Desktop browser preview can only run on the same computer as Ares.')
-  }
   await initializeDashboardBootstrap()
   installBrowserDesktopHost()
+  if (window.__HERMES_AUTH_REQUIRED__) {
+    await window.hermesDesktop.api({ path: '/api/auth/me' })
+  }
   await import('./main')
 }
 

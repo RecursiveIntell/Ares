@@ -264,5 +264,29 @@ local port. It does not publish the preview or change the standard dashboard.
 The preview does not claim feature parity. The browser adapter uses Ares's
 existing authenticated API and WebSocket; OS installation, native window/HUD
 operations, client-side file/process access, and protected native signing are
-not available. The preview does not provide remote access, or imply that
-terminal, file/Git review, attachments, settings or approval parity is verified.
+not available. The preview does not imply that terminal, file/Git review,
+attachments, settings or approval parity is verified.
+
+#### Connect from another device (private HTTPS)
+
+The web page controls Ares on the **host machine**. It does not grant access
+to the device running the browser.
+
+1. Configure an existing Ares dashboard sign-in provider, such as the password
+   provider (prefer `HERMES_DASHBOARD_BASIC_AUTH_USERNAME` and
+   `HERMES_DASHBOARD_BASIC_AUTH_PASSWORD_HASH`). Use a dedicated account
+   and restrict network access to intended users. Signed-in users have the
+   permissions of the Ares dashboard on that host.
+2. In the profile's Ares config set `dashboard.public_url` to the exact
+   HTTPS origin on which the browser will connect. Set
+   `dashboard.trusted_proxies` to only the address of the TLS proxy (normally
+   `127.0.0.1` for a same-machine proxy). Only root-path hosting is supported.
+3. Run the preview on `127.0.0.1` with a fixed port (such as `19129`) instead
+   of port 0. Use [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve)
+   (for example, `tailscale serve 19129`, not Funnel) to publish only to your
+   tailnet. For LAN, use a private HTTPS reverse proxy with a certificate
+   trusted by your clients, preserving Host and the HTTPS scheme and forwarding
+   WebSockets. Do not expose the Ares port directly or use plain LAN HTTP.
+4. On the other device open the HTTPS origin and sign in. Do not forward a
+   localhost launch link. The browser uses the existing dashboard session cookie
+   and a fresh short-lived gateway ticket on each WebSocket connection.
