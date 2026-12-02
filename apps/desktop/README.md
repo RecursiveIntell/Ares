@@ -245,16 +245,19 @@ MIT — see [LICENSE](../../LICENSE).
 
 Built by [Nous Research](https://nousresearch.com).
 
-### Browser-hosted Desktop preview (development only)
+### Launch the browser-hosted Desktop preview (opt in)
 
 This optional build uses the same renderer and routes as Electron Desktop. It
 installs a browser gateway adapter before the renderer is loaded; there is no
-change to Electron's preload. From the checkout root, with JS dependencies
-installed:
+change to Electron's preload. The managed Desktop `pack` command builds the
+browser bundle before Electron packaging. For development only, run
+`npm run build:browser-preview --workspace apps/desktop` from the checkout root
+with JS dependencies installed. Set `HERMES_DASHBOARD_FILES_ROOT` to an
+existing directory whose contents you intend to make available through the
+managed-file API, then start the preview:
 
 ```sh
-npm run build:browser-preview --workspace apps/desktop
-HERMES_WEB_DIST="$PWD/apps/desktop/dist-webapp" hermes dashboard --host 127.0.0.1 --port 0 --skip-build --no-open --print-launch-url
+HERMES_DASHBOARD_FILES_ROOT="$HOME/ares-browser-share" hermes dashboard --browser-desktop --host 127.0.0.1 --port 0 --no-open --print-launch-url
 ```
 
 Open the one-use link printed by Ares on this computer. Do not share it. This
@@ -266,8 +269,10 @@ existing authenticated API and WebSocket; OS installation, native window/HUD
 operations, client-side file/process access, and protected native signing are
 not available. The preview supports artifact downloads and bounded host file previews. Terminal,
 Git review, uploads, settings and approval parity are not yet verified.
-Set `HERMES_DASHBOARD_FILES_ROOT` to a workspace you intend to share if you want
-the existing managed-file endpoints to refuse paths outside it.
+The preview launcher requires `HERMES_DASHBOARD_FILES_ROOT` to be a dedicated
+directory outside the agent directory; it refuses a root that contains the home
+or agent directory. This restriction applies to the managed-file API, not to
+the permissions of an agent or terminal running on the host.
 
 #### Connect from another device (private HTTPS)
 
