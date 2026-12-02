@@ -1,0 +1,17 @@
+# Ares attention: local review inbox
+
+The local attention tick joins the existing event receipt/cursor store, Watch matcher and wake policy. Given a bounded metadata page, it commits the cursor and any mandatory review records in one SessionDB transaction. A failed write commits neither. A duplicate page returns its stored review references rather than re-running old data under new Watches. A duplicate event with the same match in a stream reuses its review. Distinct gap pages are retained as distinct observations; this is not a notification deduplication policy.
+
+A complete batch with no matches records no review. Incomplete coverage records a gap and retains the previous opaque cursor token. Neither the cursor token nor provider payloads are printed by the CLI. Review entries are historical observations, not authorizations; a future delivery worker would need to check active Watch and recipient scope again.
+
+Use an existing **disposable** SessionDB, with the WorkItem and Watch set up through the existing SessionDB methods. Supply a local JSON serialization of `PageRequestV1.to_dict()`, bounded to 1 MiB. The module has no provider, model, notifications, or worker loop.
+
+```sh
+python -m ares_runtime.attention --db ./fixture.db tick --page ./page.json
+python -m ares_runtime.attention --db ./fixture.db inbox \
+  --provider synthetic --account acct-a --stream inbox
+```
+
+The inbox is per stream. When paginating use the response's `next_after`; it is a lexical review ID, not a snapshot or a delivery checkpoint. Review records share SessionDB's retention model and are capped; reaching the cap refuses the whole write rather than advancing the cursor. A page already accepted via the lower-level cursor-only API cannot be retroactively supervised by replay, because its original Watch view is unknown.
+
+Not included: scheduling, a live source adapter and real coverage evidence, UI, delivery acknowledgement, retention/compaction policy, or worker dispatch. No model calls are made on either quiet or review paths.
