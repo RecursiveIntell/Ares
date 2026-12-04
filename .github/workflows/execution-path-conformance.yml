@@ -19,7 +19,7 @@ permissions:
 jobs:
   conformance-313:
     name: Execution path conformance (repo Python 3.14)
-    runs-on: ubuntu-latest
+    runs-on: msi
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -71,7 +71,7 @@ jobs:
 
   conformance-314-operator:
     name: Execution path conformance (operator Python 3.14, advisory)
-    runs-on: ubuntu-latest
+    runs-on: msi
     timeout-minutes: 30
     continue-on-error: true
     steps:

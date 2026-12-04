@@ -1,15 +1,7 @@
 name: Deploy Site
 
 on:
-  release:
-    types: [published]
-  push:
-    branches: [main]
-    paths:
-      - 'website/**'
-      - 'skills/**'
-      - 'optional-skills/**'
-      - '.github/workflows/deploy-site.yml'
+  # MSI CI: manual dispatch only. Previous triggers: release, push
   workflow_dispatch:
     inputs:
       skills_index_run_id:
@@ -40,7 +32,7 @@ jobs:
     # a skills-index PR that doesn't touch website/** paths and so
     # doesn't auto-deploy via the deploy-docs path.
     if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: msi
     timeout-minutes: 30
     steps:
       - name: Trigger Vercel Deploy
@@ -48,7 +40,7 @@ jobs:
 
   deploy-docs:
     if: github.repository == 'RecursiveIntell/hermes-agent'
-    runs-on: ubuntu-latest
+    runs-on: msi
     timeout-minutes: 30
     environment:
       name: github-pages

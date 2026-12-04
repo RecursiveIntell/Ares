@@ -13,9 +13,8 @@ name: Windows venv-holder live E2E
 # keep dormant after the venv-holder work lands.
 
 on:
-  push:
-    branches:
-      - "wine2e/**"
+  # MSI CI: manual dispatch only. Previous triggers: push
+  workflow_dispatch:
 
 permissions:
   contents: read

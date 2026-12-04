@@ -19,7 +19,7 @@ concurrency:
 jobs:
   generate:
     name: "Generate slices"
-    runs-on: ubuntu-latest
+    runs-on: msi
     timeout-minutes: 10
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
@@ -52,7 +52,7 @@ jobs:
     # `sort` rejects dash-prefixed option values and /usr/bin/{printf,cat,...} are
     # symlinks. tests/tools/test_execution_flag_detection.py asserts GNU sort
     # behaviour. Unpin once the suite is verified on 26.04.
-    runs-on: ubuntu-24.04
+    runs-on: msi
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -155,7 +155,7 @@ jobs:
   save-durations:
     needs: test
     if: needs.test.result == 'success' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: msi
     timeout-minutes: 10
     steps:
       - name: Download all slice durations
@@ -189,7 +189,7 @@ jobs:
           key: test-durations-${{ github.run_id }}
 
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: msi
     timeout-minutes: 15
     steps:
       - name: Checkout code

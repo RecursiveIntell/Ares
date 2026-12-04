@@ -348,3 +348,27 @@ def test_failed_detect_cannot_authorize_native_optional_results(result):
     jobs = jobs_for(values)
     jobs["detect"]["result"] = result
     assert run(values, jobs=jobs)["status"] == "FAIL"
+
+
+def test_hosted_os_lanes_off_requires_explicit_skip():
+    values = classifier(python="true", installer="true")
+    jobs = jobs_for(values, event="workflow_dispatch")
+    jobs["tests-os"] = {"result": "skipped"}
+    jobs["installer-tests"] = {"result": "skipped"}
+    result = evaluate(event_name="workflow_dispatch", classifier_outputs=values, needs=jobs, hosted_os_lanes=False)
+    assert result["status"] == "PASS"
+    assert "tests-os" not in result["required_jobs"]
+    assert "installer-tests" not in result["required_jobs"]
+    jobs["tests-os"] = {"result": "success"}
+    result = evaluate(event_name="workflow_dispatch", classifier_outputs=values, needs=jobs, hosted_os_lanes=False)
+    assert result["status"] == "FAIL"
+
+
+def test_hosted_os_lanes_on_keeps_them_required():
+    values = classifier(python="true")
+    jobs = jobs_for(values, event="workflow_dispatch")
+    assert evaluate(event_name="workflow_dispatch", classifier_outputs=values, needs=jobs, hosted_os_lanes=True)["status"] == "PASS"
+    jobs["tests-os"] = {"result": "skipped"}
+    result = evaluate(event_name="workflow_dispatch", classifier_outputs=values, needs=jobs, hosted_os_lanes=True)
+    assert result["status"] == "FAIL"
+    assert any("tests-os" in failure for failure in result["failures"])

@@ -15,21 +15,15 @@ name: CI
 # main-only automation uses protected environments in its own workflows.
 
 on:
-  pull_request:
-  push:
-    branches: [main]
-  # Merge queue: the queue tests the merged result on a temporary
-  # merge_group ref. Without this trigger the queue waits forever for the
-  # required aggregate check. The classifier fails open on merge_group
-  # (like push): every lane runs, so the queued combination is fully
-  # validated. PR-only jobs (history, lockfile-diff, supply-chain,
-  # review-labels) skip via their event_name conditions and the evaluator
-  # accepts merge_group explicitly.
-  merge_group:
-  # Operational recovery path: GitHub can occasionally terminate a push run
-  # before any job is created. A maintainer must be able to re-run the exact
-  # post-merge orchestration without manufacturing a source-only no-op commit.
+  # MSI CI: manual dispatch only. Previous triggers: pull_request, push, merge_group
+  # Linux lanes run on the self-hosted MSI runner. Start with:
+  #   gh workflow run ci.yaml --ref <branch>   (or scripts/ci/msi-ci on the operator host)
   workflow_dispatch:
+    inputs:
+      hosted_os_lanes:
+        description: Also run the Windows/macOS lanes on GitHub-hosted runners (billed minutes)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -49,7 +43,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────
   detect:
     name: Detect affected areas
-    runs-on: ubuntu-latest
+    runs-on: msi
     timeout-minutes: 10
     # Task 4.2: explicit minimal — without this the job inherits the
     # workflow-level security-events: write (caller cap for the reusable
@@ -110,7 +104,7 @@ jobs:
       contents: read
 
     needs: detect
-    if: needs.detect.outputs.python == 'true'
+    if: needs.detect.outputs.python == 'true' && inputs.hosted_os_lanes
     uses: ./.github/workflows/tests-os.yml
 
   lint:
@@ -143,7 +137,7 @@ jobs:
 
     needs: detect
     # Windows-only, and only for PRs that touch install.ps1 or its tests.
-    if: needs.detect.outputs.installer == 'true'
+    if: needs.detect.outputs.installer == 'true' && inputs.hosted_os_lanes
     uses: ./.github/workflows/installer-tests.yml
 
   rust-tests:
@@ -352,7 +346,7 @@ jobs:
       # to block a merge. A separate run also stops it from holding this
       # run open. That is what blocked ``gh run rerun``.
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: msi
     timeout-minutes: 10
     outputs:
       needs-json: ${{ steps.evaluate.outputs.needs-json }}
@@ -428,6 +422,7 @@ jobs:
           NEEDS_JSON: ${{ toJSON(needs) }}
           CLASSIFIER_JSON: ${{ toJSON(needs.detect.outputs) }}
           EVENT_NAME: ${{ github.event_name }}
+          HOSTED_OS_LANES: ${{ inputs.hosted_os_lanes && 'true' || 'false' }}
         run: python3 scripts/ci/evaluate_required_checks.py
 
   # ─────────────────────────────────────────────────────────────────────
@@ -441,7 +436,7 @@ jobs:
     name: CI timing report
     needs: [all-checks-pass]
     if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
+    runs-on: msi
     timeout-minutes: 10
     # Task 4.2: explicit minimal — no inherited write scopes on PR-checkout jobs.
     permissions:

@@ -15,10 +15,7 @@ name: Ares scheduled-failure watch
 # this job fails (no silent gap, X-11).
 
 on:
-  schedule:
-    # After both watched schedules: install-e2e 07:20/19:20, osv 09:00 Mon.
-    - cron: '40 7,19 * * *'
-    - cron: '10 9 * * 1'
+  # MSI CI: manual dispatch only. Previous triggers: schedule
   workflow_dispatch: {}
 
 permissions:
@@ -35,7 +32,7 @@ concurrency:
 jobs:
   watch:
     name: Watch scheduled runs
-    runs-on: ubuntu-24.04
+    runs-on: msi
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2

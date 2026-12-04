@@ -1,6 +1,7 @@
 name: Context continuity qualification
 
 on:
+  # MSI CI: manual dispatch only. Previous triggers: push
   workflow_call:
     outputs:
       native_external_owner_result:
@@ -9,8 +10,7 @@ on:
       focused_tests_result:
         description: Result of the pinned Governor and focused Ares qualification.
         value: ${{ jobs.focused-tests.outputs.qualification_result }}
-  push:
-    branches: [feat/context-continuity-v4-20260923]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
     # Pinned: on ubuntu-26.04 /usr/bin/printf is a symlink into the Rust coreutils
     # dir and the pinned native sandbox rejects it ("sandbox path must be absolute
     # and canonicalizable"). Unpin once the pinned native repo accepts it.
-    runs-on: ubuntu-24.04
+    runs-on: msi
     timeout-minutes: 45
     # These are the native repository's existing hosted-CI settings at the
     # pinned base (.github/workflows/ci.yml). Local guarded execution is not
@@ -106,7 +106,7 @@ jobs:
   focused-tests:
     outputs:
       qualification_result: ${{ job.status }}
-    runs-on: ubuntu-latest
+    runs-on: msi
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

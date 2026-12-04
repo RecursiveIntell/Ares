@@ -24,6 +24,7 @@ name: Hermes cross-grade canary (advisory)
 # so it is gated on releases and the clock instead.
 
 on:
+  # MSI CI: manual dispatch only. Previous triggers: schedule, push
   workflow_dispatch:
     inputs:
       route:
@@ -37,14 +38,6 @@ on:
         required: false
         type: string
         default: '5'
-  schedule:
-    # Every 12 hours, off the hour to avoid the top-of-hour runner crunch.
-    - cron: '20 7,19 * * *'
-  push:
-    tags:
-      # Release tags only: the repo also carries backup/* and one-off tags.
-      - 'v[0-9]+.[0-9]+.[0-9]+'
-      - 'v[0-9]+.[0-9]+.[0-9]+.[0-9]+'
 
 permissions:
   contents: read
@@ -58,7 +51,7 @@ jobs:
   # by both route matrices, so the two routes cover the same set.
   pick-releases:
     name: Pick release tags
-    runs-on: ubuntu-latest
+    runs-on: msi
     timeout-minutes: 5
     outputs:
       tags: ${{ steps.pick.outputs.tags }}

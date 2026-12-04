@@ -70,6 +70,9 @@ KNOWN_JOBS = frozenset(
 # instead of silently skipped.
 DISABLED_JOBS = frozenset()
 VALID_RESULTS = frozenset({"success", "failure", "cancelled", "skipped"})
+# Lanes that need GitHub-hosted Windows/macOS runners. Linux CI runs on the
+# self-hosted MSI runner; these run only when the dispatch opts in.
+HOSTED_OS_JOBS = frozenset({"tests-os", "installer-tests"})
 # Reusable-call success cannot substitute for each mandatory inner owner job.
 QUALIFICATION_RESULTS = {
     "context-continuity": ("native_external_owner_result", "focused_tests_result"),
@@ -139,7 +142,15 @@ def _qualification_failures(needs: Mapping[str, Any], job: str) -> list[str]:
     return failures
 
 
-def _applicable(event_name: str, flags: Mapping[str, bool], needs: Mapping[str, Any], job: str) -> bool:
+def _applicable(
+    event_name: str,
+    flags: Mapping[str, bool],
+    needs: Mapping[str, Any],
+    job: str,
+    hosted_os_lanes: bool = True,
+) -> bool:
+    if job in HOSTED_OS_JOBS and not hosted_os_lanes:
+        return False
     if job in DISABLED_JOBS or job in {"detect", "infographic-check", "osv-scanner"}:
         return True
     if job in {"tests", "tests-os", "lint", "contributor-check"}:
@@ -182,6 +193,7 @@ def evaluate(
     event_name: str,
     classifier_outputs: Mapping[str, Any],
     needs: Mapping[str, Any],
+    hosted_os_lanes: bool = True,
 ) -> dict[str, Any]:
     """Evaluate a complete workflow needs graph without mutating its inputs."""
     failures: list[str] = []
@@ -238,7 +250,7 @@ def evaluate(
                 failures.append(f"classifier job detect must succeed, got {result}")
             continue
         try:
-            applies = _applicable(event_name, flags, needs_map, job)
+            applies = _applicable(event_name, flags, needs_map, job, hosted_os_lanes)
         except (KeyError, ValueError) as exc:
             failures.append(str(exc))
             continue
@@ -257,6 +269,7 @@ def evaluate(
         "event_name": event_name,
         "required_jobs": required_jobs,
         "explicit_exceptions": explicit_exceptions,
+        "hosted_os_lanes": hosted_os_lanes,
         "failures": failures,
     }
 
@@ -273,12 +286,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--needs-json", default=os.environ.get("NEEDS_JSON"))
     parser.add_argument("--classifier-json", default=os.environ.get("CLASSIFIER_JSON"))
     parser.add_argument("--event", default=os.environ.get("EVENT_NAME"))
+    parser.add_argument("--hosted-os-lanes", default=os.environ.get("HOSTED_OS_LANES", "true"))
     args = parser.parse_args(argv)
     try:
         if args.needs_json is None or args.classifier_json is None or args.event is None:
             raise ValueError("NEEDS_JSON, CLASSIFIER_JSON, and EVENT_NAME are required")
+        if args.hosted_os_lanes not in ("true", "false"):
+            raise ValueError("HOSTED_OS_LANES must be true or false")
         result = evaluate(
             event_name=args.event,
+            hosted_os_lanes=args.hosted_os_lanes == "true",
             classifier_outputs=_load_json(args.classifier_json, "classifier JSON"),
             needs=_load_json(args.needs_json, "needs JSON"),
         )

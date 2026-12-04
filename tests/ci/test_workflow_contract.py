@@ -127,9 +127,26 @@ def test_native_workflow_outputs_bind_each_unconditional_owner_job():
 
 
 def test_native_main_and_pr_orchestration_has_one_owner():
+    # MSI CI: the orchestrator is manual-dispatch only (self-hosted runner);
+    # the qualification workflow is reachable only through it or by dispatch.
     ci = _workflow()
-    assert ci["on"]["push"]["branches"] == ["main"]
+    assert set(ci["on"]) == {"workflow_dispatch"}
+    assert ci["on"]["workflow_dispatch"]["inputs"]["hosted_os_lanes"]["default"] == "false"
     continuity = _workflow(".github/workflows/context-continuity-qualification.yml")
-    assert continuity["on"]["push"]["branches"] == ["feat/context-continuity-v4-20260923"]
+    assert set(continuity["on"]) == {"workflow_call", "workflow_dispatch"}
     owner = _workflow(".github/workflows/current-owner-integration.yml")
     assert set(owner["on"]) == {"workflow_call"}
+
+
+def test_hosted_os_lanes_are_opt_in_and_reported_to_the_evaluator():
+    jobs = _workflow()["jobs"]
+    assert jobs["tests-os"]["if"] == "needs.detect.outputs.python == 'true' && inputs.hosted_os_lanes"
+    assert jobs["installer-tests"]["if"] == "needs.detect.outputs.installer == 'true' && inputs.hosted_os_lanes"
+    evaluate = next(step for step in jobs["all-checks-pass"]["steps"] if step.get("id") == "evaluate")
+    assert evaluate["env"]["HOSTED_OS_LANES"] == "${{ inputs.hosted_os_lanes && 'true' || 'false' }}"
+
+
+def test_linux_lanes_target_the_self_hosted_msi_runner():
+    for path in sorted((ROOT / ".github" / "workflows").glob("*.y*ml")):
+        text = path.read_text(encoding="utf-8")
+        assert not re.search(r"(?m)^\s*runs-on:\s*ubuntu-", text), path.name

@@ -10,9 +10,7 @@ name: macOS-only tests (advisory)
 # Selection and the zero-test guard are identical to tests-os.yml.
 
 on:
-  pull_request:
-  push:
-    branches: [main]
+  # MSI CI: manual dispatch only. Previous triggers: pull_request, push
   workflow_dispatch:
 
 permissions:

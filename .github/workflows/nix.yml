@@ -17,9 +17,8 @@ name: Nix flake check
 # fast required jobs beside it. A separate run reruns and cancels on its own.
 
 on:
-  pull_request:
-  push:
-    branches: [main]
+  # MSI CI: manual dispatch only. Previous triggers: pull_request, push
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -39,7 +38,7 @@ jobs:
   # flake inputs. On push the classifier fails open and every lane is true.
   detect:
     name: Detect affected areas
-    runs-on: ubuntu-latest
+    runs-on: msi
     timeout-minutes: 10
     outputs:
       nix: ${{ steps.classify.outputs.nix }}
@@ -58,7 +57,7 @@ jobs:
     if: needs.detect.outputs.nix == 'true'
     # The build compiles the package and its whole dependency closure, so this
     # is minutes and not seconds when the cache misses.
-    runs-on: ubuntu-latest
+    runs-on: msi
     timeout-minutes: 60
     steps:
       - name: Checkout code

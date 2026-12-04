@@ -27,7 +27,7 @@ concurrency:
 jobs:
   bootstrap-installer:
     name: cargo test (bootstrap installer)
-    runs-on: ubuntu-latest
+    runs-on: msi
     timeout-minutes: 30
     defaults:
       run:

@@ -1,15 +1,8 @@
 name: Context Governor paired binary proof (temporary)
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-    paths:
-      - '.github/workflows/context-governor-paired-proof-once.yml'
-      - 'contributors/emails/**'
-      - 'docs/context-governor-runtime-closure-20260909.md'
-      - 'plugins/context_engine/_context_governor/**'
-      - 'tests/agent/test_context_governor_restore.py'
-      - 'tests/plugins/test_context_governor_fd_ownership.py'
-      - 'tests/plugins/test_context_governor_runtime_closure.py'
+  # MSI CI: manual dispatch only. Previous triggers: pull_request
+  workflow_dispatch:
+
 permissions:
   contents: read
 concurrency:
@@ -18,7 +11,7 @@ concurrency:
 jobs:
   paired-proof:
     if: github.head_ref == 'fix/context-governor-runtime-mainline-final' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
+    runs-on: msi
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
