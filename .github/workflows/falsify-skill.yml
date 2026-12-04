@@ -1,15 +1,13 @@
 name: Optional falsify skill
 on:
-  pull_request:
-    paths:
-      - 'optional-skills/research/falsify/**'
-      - '.github/workflows/falsify-skill.yml'
+  # MSI CI: manual dispatch only. Previous triggers: pull_request
   workflow_dispatch:
+
 permissions:
   contents: read
 jobs:
   bounded-runner:
-    runs-on: ubuntu-24.04
+    runs-on: msi
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4

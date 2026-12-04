@@ -1,16 +1,15 @@
 name: Context continuity owner source preflight
 
 on:
-  push:
-    branches: [feat/context-continuity-v4-20260923]
-    paths: ['.github/workflows/context-continuity-owner-sources.yml']
+  # MSI CI: manual dispatch only. Previous triggers: push
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   pinned-owner-sources:
-    runs-on: ubuntu-latest
+    runs-on: msi
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

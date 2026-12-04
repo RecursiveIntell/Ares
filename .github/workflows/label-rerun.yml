@@ -14,8 +14,8 @@ name: Label rerun
 # rerun results.
 
 on:
-  pull_request:
-    types: [labeled]
+  # MSI CI: manual dispatch only. Previous triggers: pull_request
+  workflow_dispatch:
 
 permissions:
   actions: write
@@ -29,7 +29,7 @@ jobs:
   rerun-review-labels:
     name: Rerun review-labels job
     if: github.event.label.name == 'ci-reviewed'
-    runs-on: ubuntu-latest
+    runs-on: msi
     timeout-minutes: 40
     steps:
       - name: Wait for CI run to finish, then rerun failed jobs

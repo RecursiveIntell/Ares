@@ -4,19 +4,8 @@ name: Docker Build, Test, and Publish
 # needs-dependency of ``all required checks pass`` in ci.yaml.
 
 on:
-  # This workflow owns its own triggers. ci.yml does not call it.
-  # A reusable-workflow call eeps the caller run in progress for that full time.
-  # GitHub refuses  ``gh run rerun`` on a run that is still in progress.
-  # Thus one slow advisory job blocked every rerun of the fast required jobs. A separate
-  # run reruns and cancels independently.
-  #
-  # Trusted main pushes resolve the environment-scoped Docker Hub secrets in
-  # this same workflow, never across a workflow boundary.
-  pull_request:
-  push:
-    branches: [main]
-  release:
-    types: [published]
+  # MSI CI: manual dispatch only. Previous triggers: pull_request, push, release
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -39,7 +28,7 @@ jobs:
   # open (every lane true), so post-merge validation is never weakened.
   detect:
     name: Detect affected areas
-    runs-on: ubuntu-latest
+    runs-on: msi
     timeout-minutes: 10
     outputs:
       build: ${{ steps.gate.outputs.build }}
@@ -79,7 +68,7 @@ jobs:
       matrix:
         include:
           - arch: amd64
-            runner: ubuntu-latest
+            runner: msi
             platform: linux/amd64
             cache-from: type=gha,scope=docker-amd64
             cache-to: type=gha,mode=max,scope=docker-amd64
@@ -187,7 +176,7 @@ jobs:
       matrix:
         include:
           - arch: amd64
-            runner: ubuntu-latest
+            runner: msi
             platform: linux/amd64
             cache-from: type=gha,scope=docker-amd64
             cache-to: type=gha,mode=max,scope=docker-amd64
@@ -260,7 +249,7 @@ jobs:
   # ---------------------------------------------------------------------------
   merge:
     if: github.repository == 'NousResearch/hermes-agent' && (github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'release')
-    runs-on: ubuntu-latest
+    runs-on: msi
     needs: [publish]
     timeout-minutes: 10
     environment: container-publish

@@ -24,11 +24,8 @@ name: OSV-Scanner
 # a review_status for the unified PR comment.
 
 on:
+  # MSI CI: manual dispatch only. Previous triggers: schedule
   workflow_call:
-  schedule:
-    # Weekly scan against main — catches CVEs published after merge for
-    # deps that haven't changed since.
-    - cron: '0 9 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -40,27 +37,51 @@ permissions:
 jobs:
   scan:
     name: Scan lockfiles
-    # NOTE: timeout-minutes is not permitted on reusable-workflow-call jobs
-    # (only name/uses/with/secrets/needs/if/permissions); the scan duration
-    # is bounded by the upstream google/osv-scanner-action workflow.
-    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@9a498708959aeaef5ef730655706c5a1df1edbc2 # v2.3.8
-    with:
-      # Scan explicit lockfiles rather than recursing, so we only look at
-      # the five sources of truth and skip vendored / test / worktree dirs.
-      scan-args: |-
-        --lockfile=uv.lock
-        --lockfile=package-lock.json
-        --lockfile=website/package-lock.json
-        --lockfile=plugins/platforms/photon/sidecar/package-lock.json
-        --lockfile=scripts/whatsapp-bridge/package-lock.json
-      # The upstream reusable workflow uploads this exact file under its
-      # fixed artifact name, which the wrapper downloads below.
-      results-file-name: osv-results.sarif
-      fail-on-vuln: false
+    # Inlined from google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml
+    # @9a498708959aeaef5ef730655706c5a1df1edbc2 (v2.3.8) so the job runs on the
+    # self-hosted MSI runner; the upstream reusable hard-codes ubuntu-latest.
+    # Same action SHAs, same scan/report steps, fail-on-vuln=false, artifact
+    # name and file unchanged. Code-scanning SARIF upload is omitted (code
+    # scanning is not enabled for this repository).
+    runs-on: msi
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          persist-credentials: false
+      - name: Run scanner
+        uses: google/osv-scanner-action/osv-scanner-action@8dc09193bb540e09b23da07ad7e30bd33bf87018 # v2.3.8
+        with:
+          scan-args: |-
+            --output=results.json
+            --format=json
+            --lockfile=uv.lock
+            --lockfile=package-lock.json
+            --lockfile=website/package-lock.json
+            --lockfile=plugins/platforms/photon/sidecar/package-lock.json
+            --lockfile=scripts/whatsapp-bridge/package-lock.json
+        continue-on-error: true
+      - name: Run osv-scanner-reporter
+        uses: google/osv-scanner-action/osv-reporter-action@8dc09193bb540e09b23da07ad7e30bd33bf87018 # v2.3.8
+        with:
+          scan-args: |-
+            --output=osv-results.sarif
+            --new=results.json
+            --gh-annotations=false
+            --fail-on-vuln=false
+      - name: Upload artifact
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: OSV Scanner SARIF file
+          path: osv-results.sarif
+          retention-days: 5
 
   emit-status:
     name: Emit review status
-    runs-on: ubuntu-latest
+    runs-on: msi
     timeout-minutes: 10
     needs: scan
     if: always()

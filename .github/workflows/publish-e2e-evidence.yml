@@ -4,9 +4,8 @@ name: Publish E2E evidence
 # checks out main, never the PR ref, and treats the downloaded artifact as
 # untrusted input before uploading validated GitHub attachments.
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
+  # MSI CI: manual dispatch only. Previous triggers: workflow_run
+  workflow_dispatch:
 
 permissions:
   actions: read
@@ -21,7 +20,7 @@ jobs:
   publish:
     name: Publish inline E2E evidence
     if: github.event.workflow_run.event == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: msi
     timeout-minutes: 10
     environment: gh-image
     steps:
