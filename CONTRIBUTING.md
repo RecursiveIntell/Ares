@@ -1,5 +1,5 @@
 > [!IMPORTANT]
-> **Development continues in private.** This public repository is no longer updated. Do not open pull requests, maintenance updates, or release work unless the maintainer explicitly reopens it. Existing installs still work. The guide below is retained for the inherited tree and is not an invitation to contribute.
+> **Development continues in private.** This public repository is no longer updated. Do not open pull requests, maintenance updates, or release work unless the maintainer explicitly reopens it. Existing installs are not being withdrawn. The guide below is retained for the inherited tree and is not an invitation to contribute.
 
 # Contributing to Hermes Agent
 
