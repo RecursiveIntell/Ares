@@ -16,7 +16,7 @@
 </p>
 
 > [!IMPORTANT]
-> **This repository is no longer updated.** Existing installs and the installer still work. It is not the active development repository. Do not send feature work, maintenance updates, or release work here unless the maintainer explicitly reopens it.
+> **Development continues in private.** This public repository is no longer updated. A quiet repository here does not mean the project was abandoned. New work on this agent system stays private until an explicit release decision, including unfinished changes and changes that affect sensitive capabilities. Existing installs are not being withdrawn. Do not send feature work, maintenance updates, or release work here unless the maintainer explicitly reopens it.
 
 > [!IMPORTANT]
 > **Ares is not regular Hermes and is not an official Nous Research product.** Ares is a RecursiveIntell downstream distribution of [Hermes Agent](https://github.com/NousResearch/hermes-agent). It preserves the Hermes Python package and `hermes` CLI for compatibility while adding an isolated `ares` launcher, managed runtime releases, and explicit evidence-oriented integration boundaries.

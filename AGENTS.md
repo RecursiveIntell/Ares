@@ -1,5 +1,5 @@
 > [!IMPORTANT]
-> **Retired repository.** Do not implement features here, do not update this repository, and do not treat it as the active development target. Existing install and runtime code may still be read. Do not document another project as a replacement in this repository.
+> **Development continues in private.** This public repository is not the active development target. Do not implement features here and do not update it. Existing install and runtime code may still be read. Do not name, link, or describe another project as the replacement in this repository.
 
 # Hermes Agent - Development Guide
 

@@ -1,5 +1,5 @@
 > [!IMPORTANT]
-> **This repository is no longer updated.** Existing installs and the installer still work. It is not the active development repository. Do not send feature work, maintenance updates, or release work here unless the maintainer explicitly reopens it.
+> **Development continues in private.** This public repository is no longer updated. A quiet repository here does not mean the project was abandoned. New work on this agent system stays private until an explicit release decision, including unfinished changes and changes that affect sensitive capabilities. Existing installs are not being withdrawn. Do not send feature work, maintenance updates, or release work here unless the maintainer explicitly reopens it.
 
 > **Ares نوٹ:** یہ فائل upstream Hermes کی اردو دستاویزات محفوظ رکھتی ہے۔ Ares کی تنصیب، فرق اور تصدیق کی حدود کے لیے [Ares README](README.md) دیکھیں۔ یہاں درج Nous Research انسٹالر اور ریلیز upstream Hermes کے ہیں، Ares کی آفیشل ریلیز نہیں۔
 
