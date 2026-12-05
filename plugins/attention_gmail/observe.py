@@ -67,7 +67,13 @@ def observe_history(
     ):
         raise GmailHistoryError("invalid Gmail scope")
     anchor = _history_id(expected_cursor.token)
-    if expected_cursor.coverage is not EventCoverageState.COMPLETE:
+    # An unavailable read retained its last anchor; a new caller-driven
+    # traversal can cover the same interval from scratch. An explicitly
+    # expired anchor needs full reconciliation and must not be retried here.
+    if expected_cursor.coverage not in (
+        EventCoverageState.COMPLETE,
+        EventCoverageState.UNAVAILABLE,
+    ):
         raise GmailHistoryError("cursor requires reconciliation")
     if store.read_cursor(scope) != expected_cursor:
         raise GmailHistoryError("stale cursor observation")
