@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **Retired repository.** Do not implement features here, do not update this repository, and do not treat it as the active development target. Existing install and runtime code may still be read. Do not document another project as a replacement in this repository.
+
 # Hermes Agent - Development Guide
 
 Instructions for AI coding assistants and developers working on the hermes-agent codebase.

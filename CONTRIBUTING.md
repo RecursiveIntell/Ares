@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **This repository is no longer updated.** Do not open pull requests, maintenance updates, or release work unless the maintainer explicitly reopens it. Existing installs still work. The guide below is retained for the inherited tree and is not an invitation to contribute.
+
 # Contributing to Hermes Agent
 
 Thank you for contributing to Hermes Agent! This guide covers everything you need: setting up your dev environment, understanding the architecture, deciding what to build, and getting your PR merged.
