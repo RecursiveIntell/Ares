@@ -163,6 +163,8 @@ class TestDetectAudioEnvironmentTermuxFallback:
     ):
         monkeypatch.setenv("TERMUX_VERSION", "0.118.3")
         monkeypatch.setenv("PREFIX", "/data/data/com.termux/files/usr")
+        # Termux is never a container host; keep CI/dev containers on the same branch.
+        monkeypatch.setattr("hermes_constants.is_container", lambda: False)
         monkeypatch.delenv("SSH_CLIENT", raising=False)
         monkeypatch.delenv("SSH_TTY", raising=False)
         monkeypatch.delenv("SSH_CONNECTION", raising=False)

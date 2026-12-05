@@ -61,6 +61,13 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
 
+      - name: Fetch pinned evaluator baseline
+        # tests/ares_runtime/test_pagination_evaluator_v1.py reads
+        # tools/file_operations.py at BASELINE_REF via `git show`; a depth-1
+        # checkout does not contain it. Runners with /usr/bin/bwrap execute
+        # those tests (hosted Ubuntu skips them).
+        run: git fetch --no-tags --depth=1 origin f320aa71c73630a4e3b538e1be4146a4f6fbd5d9
+
       - name: Install ripgrep (prebuilt binary)
         run: |
           set -euo pipefail

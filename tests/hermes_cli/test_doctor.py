@@ -249,6 +249,8 @@ class TestHonchoDoctorConfigDetection:
 
 def test_doctor_reports_vercel_backend_diagnostics(monkeypatch, tmp_path):
     monkeypatch.setenv("TERMINAL_ENV", "vercel_sandbox")
+    # Inside a container doctor forces the local backend; this test is about the host path.
+    monkeypatch.setattr("hermes_constants.is_container", lambda: False)
     monkeypatch.setenv("TERMINAL_VERCEL_RUNTIME", "python3.13")
     monkeypatch.setenv("TERMINAL_CONTAINER_DISK", "2048")
     monkeypatch.setenv("VERCEL_TOKEN", "super-secret-value")
