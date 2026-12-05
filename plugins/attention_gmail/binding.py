@@ -13,6 +13,21 @@ from ares_runtime.attention.event_records import StreamScopeV1
 from .history import GmailHistoryError, _history_id, _text
 
 
+def validate_mailbox_address(value: object) -> str:
+    """Validate the exact configured address without alias normalization."""
+    address = _text(value)
+    local, sep, domain = address.partition("@")
+    if (
+        not sep
+        or not local
+        or not domain
+        or "@" in domain
+        or any(c.isspace() for c in address)
+    ):
+        raise GmailHistoryError("invalid Gmail binding address")
+    return address
+
+
 class GmailHistoryBroker(Protocol):
     """Read operations served using one independently configured credential."""
 
@@ -32,16 +47,7 @@ class BoundGmailHistoryReader:
     def __post_init__(self) -> None:
         if type(self.scope) is not StreamScopeV1 or self.scope.provider_id != "gmail":
             raise GmailHistoryError("invalid Gmail binding")
-        address = _text(self.expected_address)
-        local, sep, domain = address.partition("@")
-        if (
-            not sep
-            or not local
-            or not domain
-            or "@" in domain
-            or any(c.isspace() for c in address)
-        ):
-            raise GmailHistoryError("invalid Gmail binding address")
+        validate_mailbox_address(self.expected_address)
 
     def __call__(
         self, account_id: str, start_history_id: str, page_token: str | None
