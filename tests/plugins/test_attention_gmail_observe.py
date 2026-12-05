@@ -472,6 +472,148 @@ def test_source_exception_records_generic_gap_and_preserves_exception(db):
     )
 
 
+def test_retry_from_unavailable_traverses_retained_anchor_and_keeps_gap_review(db):
+    from plugins.attention_gmail.observe import sync_history_tick
+
+    scope, old = seeded(db)
+
+    def broken(*_args):
+        raise OSError("synthetic transient failure")
+
+    with pytest.raises(OSError, match="synthetic transient failure"):
+        observe_history(
+            db,
+            scope,
+            old,
+            broken,
+            max_pages=2,
+            failure_page_id="gap-1",
+            recorded_at_ms=200,
+        )
+    gap = db.read_cursor(scope)
+    assert gap is not None and gap.token == "100"
+    assert gap.coverage is EventCoverageState.UNAVAILABLE
+    gap_reviews = db.list_attention_reviews(scope)
+    assert len(gap_reviews) == 1
+    assert gap_reviews[0].disposition is WakeDisposition.GAP_RECONCILING
+
+    calls = []
+
+    def restored(account, anchor, token):
+        calls.append((account, anchor, token))
+        if token is None:
+            assert db.read_cursor(scope) == gap
+            return {"historyId": "108", "nextPageToken": "next"}
+        assert db.read_cursor(scope) == gap
+        return {
+            "historyId": "110",
+            "history": [{"id": "109", "messagesAdded": [{"message": {"id": "m1"}}]}],
+        }
+
+    recovered = sync_history_tick(
+        db,
+        scope,
+        gap,
+        restored,
+        max_pages=2,
+        page_id="retry-1",
+        failure_page_id="gap-2",
+        recorded_at_ms=300,
+    )
+    assert recovered.admission is not None
+    assert len(recovered.admission.event_receipts) == 1
+    current = db.read_cursor(scope)
+    assert current is not None and current.token == "110"
+    assert current.revision == gap.revision + 1
+    assert current.coverage is EventCoverageState.COMPLETE
+    assert db.list_attention_reviews(scope) == gap_reviews
+    assert db.read_page_witness(scope, "gap-2") is None
+    assert calls == [(scope.account_id, "100", None), (scope.account_id, "100", "next")]
+
+
+def test_bound_reader_account_change_mid_traversal_cannot_advance_cursor(db):
+    from plugins.attention_gmail.binding import BoundGmailHistoryReader
+    from plugins.attention_gmail.observe import sync_history_tick
+
+    scope, old = seeded(db)
+    address = "primary@example.test"
+
+    class SwitchedBroker:
+        def __init__(self):
+            self.profile_reads = 0
+            self.history_reads = []
+
+        def get_profile(self, *, user_id):
+            assert user_id == "me"
+            self.profile_reads += 1
+            return {
+                "emailAddress": address
+                if self.profile_reads == 1
+                else "other@example.test"
+            }
+
+        def list_history(self, *, user_id, start_history_id, page_token):
+            self.history_reads.append((user_id, start_history_id, page_token))
+            return {"historyId": "108", "nextPageToken": "next"}
+
+    broker = SwitchedBroker()
+    reader = BoundGmailHistoryReader(scope, address, broker)
+    with pytest.raises(GmailHistoryError, match="mailbox identity mismatch"):
+        sync_history_tick(
+            db,
+            scope,
+            old,
+            reader,
+            max_pages=2,
+            page_id="success",
+            failure_page_id="account-gap",
+            recorded_at_ms=200,
+        )
+    assert broker.profile_reads == 2
+    assert broker.history_reads == [(address, "100", None)]
+    assert db.read_page_witness(scope, "success") is None
+    cursor = db.read_cursor(scope)
+    assert cursor is not None and cursor.token == old.token
+    assert cursor.coverage is EventCoverageState.UNAVAILABLE
+    assert (
+        db.list_attention_reviews(scope)[0].disposition
+        is WakeDisposition.GAP_RECONCILING
+    )
+
+
+def test_expired_anchor_cannot_be_retried_as_partial_sync(db):
+    scope, old = seeded(db)
+
+    def expired(*_args):
+        raise GmailCursorExpired("expired")
+
+    observe_history(
+        db,
+        scope,
+        old,
+        expired,
+        max_pages=1,
+        failure_page_id="expiry",
+        recorded_at_ms=200,
+    )
+    gap = db.read_cursor(scope)
+    assert gap is not None and gap.coverage is EventCoverageState.CURSOR_EXPIRED
+    calls = []
+    with pytest.raises(GmailHistoryError, match="requires reconciliation"):
+        observe_history(
+            db,
+            scope,
+            gap,
+            lambda *args: calls.append(args),
+            max_pages=1,
+            failure_page_id="blocked",
+            recorded_at_ms=300,
+        )
+    assert calls == []
+    assert db.read_cursor(scope) == gap
+    assert db.read_page_witness(scope, "blocked") is None
+
+
 def test_invalid_failure_record_arguments_refuse_before_source(db):
     from ares_runtime.attention import AttentionContractError
 
