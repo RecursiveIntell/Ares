@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **Development continues in private.** This public repository is no longer updated. A quiet repository here does not mean the project was abandoned. New work on this agent system stays private until an explicit release decision, including unfinished changes and changes that affect sensitive capabilities. Existing installs are not being withdrawn. Do not send feature work, maintenance updates, or release work here unless the maintainer explicitly reopens it.
+
 > **Ares 说明：** 本文件保留了上游 Hermes 的中文参考文档。Ares 的安装方式、差异和验证边界以 [Ares README](README.md) 为准。本文中的 Nous Research 安装程序与发行版本属于上游 Hermes，并非 Ares 的官方发行版。
 
 <p align="center">

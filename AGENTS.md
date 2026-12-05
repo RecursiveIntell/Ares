@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **Development continues in private.** This public repository is not the active development target. Do not implement features here and do not update it. Existing install and runtime code may still be read. Do not name, link, or describe another project as the replacement in this repository.
+
 # Hermes Agent - Development Guide
 
 Instructions for AI coding assistants and developers working on the hermes-agent codebase.
