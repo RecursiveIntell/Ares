@@ -106,6 +106,121 @@ def test_expiry_on_second_page_records_gap_and_retains_cursor(db):
     assert db.read_cursor(scope).coverage is EventCoverageState.CURSOR_EXPIRED
 
 
+def test_synthetic_tick_commits_typed_gmail_changes_and_review_together(db):
+    from ares_runtime.attention import OccurrenceTimeV2, WatchSpecV1, WatchState
+    from ares_runtime.attention.records import WatchRecordV1, WorkItemRecordV1
+    from plugins.attention_gmail.observe import sync_history_tick
+
+    scope, old = seeded(db)
+    db.create_work_item(
+        WorkItemRecordV1.create(
+            work_item_id="job",
+            goal="Review a new message",
+            criteria=("new message",),
+            now_ms=100,
+        )
+    )
+    db.create_watch(
+        WatchRecordV1.create(
+            WatchSpecV1(
+                "watch",
+                "job",
+                "gmail",
+                scope.account_id,
+                "message",
+                "message_added",
+                (),
+                100,
+                150,
+                WatchState.ACTIVE,
+            ),
+            now_ms=100,
+        ),
+        now_ms=100,
+    )
+    calls = []
+
+    def fake(account, anchor, token):
+        calls.append((account, anchor, token))
+        if token is None:
+            return {
+                "historyId": "109",
+                "nextPageToken": "p2",
+                "history": [
+                    {"id": "105", "messagesAdded": [{"message": {"id": "m1"}}]}
+                ],
+            }
+        return {
+            "historyId": "110",
+            "history": [
+                {
+                    "id": "105",
+                    "labelsAdded": [{"message": {"id": "m1"}, "labelIds": ["INBOX"]}],
+                }
+            ],
+        }
+
+    result = sync_history_tick(
+        db,
+        scope,
+        old,
+        fake,
+        max_pages=2,
+        page_id="tick-1",
+        failure_page_id="gap-1",
+        recorded_at_ms=200,
+    )
+    assert result.status == "admitted"
+    assert result.admission is not None
+    assert db.read_cursor(scope) == result.admission.current_cursor
+    assert result.admission.current_cursor.token == "110"
+    assert {r.event.event_type for r in result.admission.event_receipts} == {
+        "message_added",
+        "label_added",
+    }
+    assert all(
+        r.event.occurrence == OccurrenceTimeV2.unknown()
+        for r in result.admission.event_receipts
+    )
+    assert len(result.reviews) == 1
+    assert result.reviews[0].reason_code == "EVENT_TIME_UNKNOWN"
+    assert result.reviews[0].stale_watch_ids == ("watch",)
+    assert db.list_attention_reviews(scope) == result.reviews
+    assert calls == [(scope.account_id, "100", None), (scope.account_id, "100", "p2")]
+
+
+def test_synthetic_tick_mapping_failure_records_gap_without_advancing_mailbox_token(db):
+    from plugins.attention_gmail.observe import sync_history_tick
+
+    scope, old = seeded(db)
+
+    def conflicting(_account, _anchor, _token):
+        message = {"message": {"id": "m1"}}
+        return {
+            "historyId": "110",
+            "history": [
+                {"id": "105", "messagesAdded": [message], "messagesDeleted": [message]}
+            ],
+        }
+
+    with pytest.raises(GmailHistoryError, match="opposing"):
+        sync_history_tick(
+            db,
+            scope,
+            old,
+            conflicting,
+            max_pages=1,
+            page_id="tick-1",
+            failure_page_id="gap-1",
+            recorded_at_ms=200,
+        )
+    cursor = db.read_cursor(scope)
+    assert cursor is not None and cursor.token == old.token
+    assert cursor.coverage is EventCoverageState.UNAVAILABLE
+    assert db.read_page_witness(scope, "tick-1") is None
+    assert len(db.list_attention_reviews(scope)) == 1
+
+
 def test_auth_revocation_propagates_and_does_not_assert_complete(db):
     scope, old = seeded(db)
 

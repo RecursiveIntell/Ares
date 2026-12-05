@@ -12,6 +12,7 @@ from ares_runtime.attention.event_records import (
     PageIngestResultV1,
     PageRequestV1,
     PageWitnessV1,
+    PageWitnessV2,
     StreamScopeV1,
     opaque_cursor_token_digest,
 )
@@ -25,7 +26,7 @@ class SupervisedExpiryStore(Protocol):
 
     def read_page_witness(
         self, scope: StreamScopeV1, page_id: str
-    ) -> PageWitnessV1 | None: ...
+    ) -> PageWitnessV1 | PageWitnessV2 | None: ...
 
     def supervise_attention_page(
         self, request: PageRequestV1

@@ -14,6 +14,8 @@ from .history import (
     parse_history_page,
 )
 
+MAX_TRAVERSAL_CHANGES = 5000
+
 
 class GmailCursorExpired(GmailHistoryError):
     """The provider reported that the starting history ID is unavailable."""
@@ -71,7 +73,7 @@ def collect_history_pages(
                 raise GmailHistoryError("history out of order")
             prior_id = sequence
         total_changes += len(page.changes)
-        if total_changes > 5000:
+        if total_changes > MAX_TRAVERSAL_CHANGES:
             raise GmailHistoryError("traversal change limit")
         pages.append(page)
         token = page.next_page_token

@@ -91,6 +91,53 @@ class ProviderEventV1:
         object.__setattr__(self, "facts", _canonical_facts(self.facts, "event.facts"))
 
 
+class OccurrenceTimeKind(StrEnum):
+    KNOWN = "known"
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True)
+class OccurrenceTimeV2:
+    """Explicit occurrence-time certainty; unknown is not a clock value."""
+
+    kind: OccurrenceTimeKind
+    timestamp_ms: int | None
+
+    def __post_init__(self) -> None:
+        if type(self.kind) is not OccurrenceTimeKind:
+            raise AttentionContractError("INVALID_OCCURRENCE_KIND")
+        if self.kind is OccurrenceTimeKind.KNOWN:
+            _timestamp(self.timestamp_ms, "occurrence.timestamp_ms")
+        elif self.timestamp_ms is not None:
+            raise AttentionContractError("UNKNOWN_OCCURRENCE_HAS_TIMESTAMP")
+
+    @classmethod
+    def known(cls, timestamp_ms: int) -> OccurrenceTimeV2:
+        return cls(OccurrenceTimeKind.KNOWN, timestamp_ms)
+
+    @classmethod
+    def unknown(cls) -> OccurrenceTimeV2:
+        return cls(OccurrenceTimeKind.UNKNOWN, None)
+
+
+@dataclass(frozen=True)
+class ProviderEventV2:
+    """Metadata-only event whose occurrence time may be unknown."""
+
+    identity: SourceIdentityV1
+    event_type: str
+    occurrence: OccurrenceTimeV2
+    facts: tuple[EventFactV1, ...]
+
+    def __post_init__(self) -> None:
+        if type(self.identity) is not SourceIdentityV1:
+            raise AttentionContractError("INVALID_EVENT_IDENTITY")
+        _text(self.event_type, "event_type")
+        if type(self.occurrence) is not OccurrenceTimeV2:
+            raise AttentionContractError("INVALID_OCCURRENCE")
+        object.__setattr__(self, "facts", _canonical_facts(self.facts, "event.facts"))
+
+
 class WatchState(StrEnum):
     ACTIVE = "active"
     PAUSED = "paused"
@@ -183,7 +230,10 @@ __all__ = [
     "EventFactV1",
     "EventReplayResultV1",
     "MatchDisposition",
+    "OccurrenceTimeKind",
+    "OccurrenceTimeV2",
     "ProviderEventV1",
+    "ProviderEventV2",
     "SourceIdentityV1",
     "WatchSpecV1",
     "WatchState",

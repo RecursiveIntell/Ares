@@ -32,6 +32,50 @@ def test_typed_changes_ignore_duplicate_generic_messages_without_inventing_time(
     assert not hasattr(page.changes[0], "occurred_at_ms")
 
 
+def test_same_history_and_message_need_distinct_change_identities():
+    """A Gmail record can contain different changes to one message."""
+    from ares_runtime.attention import (
+        EventCoverageState,
+        MatchDisposition,
+        OccurrenceTimeV2,
+        ProviderEventV2,
+        SourceIdentityV1,
+    )
+    from ares_runtime.attention.matcher import replay_events_v2
+
+    page = parse_history_page({
+        "historyId": "110",
+        "history": [
+            {
+                "id": "100",
+                "messagesAdded": [{"message": {"id": "m1"}}],
+                "labelsAdded": [{"message": {"id": "m1"}, "labelIds": ["INBOX"]}],
+            }
+        ],
+    })
+    events = tuple(
+        ProviderEventV2(
+            SourceIdentityV1(
+                "gmail",
+                "synthetic-account",
+                "message",
+                change.message_id,
+                change.history_id,
+            ),
+            change.kind,
+            OccurrenceTimeV2.unknown(),
+            (),
+        )
+        for change in page.changes
+    )
+    result = replay_events_v2(
+        events, (), evaluated_at_ms=200, coverage=EventCoverageState.COMPLETE
+    )
+    assert len(result.decisions) == 1
+    assert result.decisions[0].disposition is MatchDisposition.IDENTITY_CONFLICT
+    assert result.decisions[0].delivery_count == 2
+
+
 def test_empty_page_is_not_coverage_or_cursor_authorization():
     page = parse_history_page({"historyId": "120"})
     assert page.changes == () and page.next_page_token is None
