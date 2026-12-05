@@ -15,6 +15,7 @@ from .contracts import (
     EventReplayResultV1,
     MatchDisposition,
     ProviderEventV1,
+    ProviderEventV2,
     SourceIdentityV1,
     WatchSpecV1,
     WatchState,
@@ -32,17 +33,31 @@ def _identity_key(identity: SourceIdentityV1) -> tuple[str, str, str, str, str]:
     )
 
 
+def _occurrence_ms(event: ProviderEventV1 | ProviderEventV2) -> int | None:
+    if isinstance(event, ProviderEventV1):
+        return event.occurred_at_ms
+    return event.occurrence.timestamp_ms
+
+
 def _matches_watch(
-    event: ProviderEventV1,
+    event: ProviderEventV1 | ProviderEventV2,
     watch: WatchSpecV1,
     *,
     evaluated_at_ms: int,
+    historical_candidate: bool = False,
 ) -> bool:
-    if watch.state is not WatchState.ACTIVE:
+    occurred_at_ms = _occurrence_ms(event)
+    if watch.state is not WatchState.ACTIVE and not (
+        historical_candidate and occurred_at_ms is None
+    ):
         return False
-    if not watch.not_before_ms <= evaluated_at_ms < watch.expires_at_ms:
+    if evaluated_at_ms < watch.not_before_ms and occurred_at_ms is not None:
         return False
-    if not watch.not_before_ms <= event.occurred_at_ms < watch.expires_at_ms:
+    if evaluated_at_ms >= watch.expires_at_ms and occurred_at_ms is not None:
+        return False
+    if occurred_at_ms is not None and not (
+        watch.not_before_ms <= occurred_at_ms < watch.expires_at_ms
+    ):
         return False
     identity = event.identity
     if (
@@ -56,12 +71,14 @@ def _matches_watch(
     return all(facts.get(item.key) == item.value for item in watch.required_facts)
 
 
-def replay_events(
-    events: tuple[ProviderEventV1, ...],
+def _replay_events(
+    events: tuple[ProviderEventV1 | ProviderEventV2, ...],
     watches: tuple[WatchSpecV1, ...],
     *,
     evaluated_at_ms: int,
     coverage: EventCoverageState,
+    expected_type: type[ProviderEventV1] | type[ProviderEventV2],
+    historical_watches: tuple[WatchSpecV1, ...] | None = None,
 ) -> EventReplayResultV1:
     """Replay a synthetic event batch against explicit Watches.
 
@@ -79,13 +96,23 @@ def replay_events(
         raise AttentionContractError("INVALID_REPLAY_INPUT")
     event_values = events
     watch_values = watches
-    if any(type(event) is not ProviderEventV1 for event in event_values):
+    if any(type(event) is not expected_type for event in event_values):
         raise AttentionContractError("INVALID_EVENT")
     if any(type(watch) is not WatchSpecV1 for watch in watch_values):
         raise AttentionContractError("INVALID_WATCH")
     watch_ids = [watch.watch_id for watch in watch_values]
     if len(set(watch_ids)) != len(watch_ids):
         raise AttentionContractError("DUPLICATE_WATCH_ID")
+    if historical_watches is not None:
+        if type(historical_watches) is not tuple or any(
+            type(watch) is not WatchSpecV1 for watch in historical_watches
+        ):
+            raise AttentionContractError("INVALID_WATCH")
+        history_ids = {watch.watch_id for watch in historical_watches}
+        if len(history_ids) != len(historical_watches):
+            raise AttentionContractError("DUPLICATE_WATCH_ID")
+        if not set(watch_values).issubset(historical_watches):
+            raise AttentionContractError("INCONSISTENT_HISTORICAL_WATCH_VIEW")
 
     if coverage is not EventCoverageState.COMPLETE:
         return EventReplayResultV1(
@@ -94,7 +121,9 @@ def replay_events(
             decisions=(),
         )
 
-    grouped: dict[SourceIdentityV1, list[ProviderEventV1]] = defaultdict(list)
+    grouped: dict[SourceIdentityV1, list[ProviderEventV1 | ProviderEventV2]] = (
+        defaultdict(list)
+    )
     for event in event_values:
         grouped[event.identity].append(event)
 
@@ -114,17 +143,31 @@ def replay_events(
             )
             continue
 
+        occurrence_ms = _occurrence_ms(event)
+        candidates = watch_values
+        use_history = False
+        if occurrence_ms is None and historical_watches is not None:
+            candidates = historical_watches
+            use_history = True
         matches = tuple(
             sorted(
                 watch.watch_id
-                for watch in watch_values
-                if _matches_watch(event, watch, evaluated_at_ms=evaluated_at_ms)
+                for watch in candidates
+                if _matches_watch(
+                    event,
+                    watch,
+                    evaluated_at_ms=evaluated_at_ms,
+                    historical_candidate=use_history,
+                )
             )
         )
-        if len(matches) > 1:
+        if matches and occurrence_ms is None:
+            disposition = MatchDisposition.NEEDS_REVIEW
+            reason = "EVENT_TIME_UNKNOWN"
+        elif len(matches) > 1:
             disposition = MatchDisposition.AMBIGUOUS
             reason = "MULTIPLE_WATCHES_MATCH"
-        elif matches and event.occurred_at_ms > evaluated_at_ms:
+        elif matches and occurrence_ms is not None and occurrence_ms > evaluated_at_ms:
             disposition = MatchDisposition.NEEDS_REVIEW
             reason = "EVENT_AFTER_EVALUATION_TIME"
         elif matches:
@@ -150,4 +193,39 @@ def replay_events(
     )
 
 
-__all__ = ["replay_events"]
+def replay_events(
+    events: tuple[ProviderEventV1, ...],
+    watches: tuple[WatchSpecV1, ...],
+    *,
+    evaluated_at_ms: int,
+    coverage: EventCoverageState,
+) -> EventReplayResultV1:
+    return _replay_events(
+        events,
+        watches,
+        evaluated_at_ms=evaluated_at_ms,
+        coverage=coverage,
+        expected_type=ProviderEventV1,
+    )
+
+
+def replay_events_v2(
+    events: tuple[ProviderEventV2, ...],
+    watches: tuple[WatchSpecV1, ...],
+    *,
+    evaluated_at_ms: int,
+    coverage: EventCoverageState,
+    historical_watches: tuple[WatchSpecV1, ...] | None = None,
+) -> EventReplayResultV1:
+    """Treat retained Watches as possible candidates only for unknown-time events."""
+    return _replay_events(
+        events,
+        watches,
+        evaluated_at_ms=evaluated_at_ms,
+        coverage=coverage,
+        expected_type=ProviderEventV2,
+        historical_watches=historical_watches,
+    )
+
+
+__all__ = ["replay_events", "replay_events_v2"]

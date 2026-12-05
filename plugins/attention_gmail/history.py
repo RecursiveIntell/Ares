@@ -38,6 +38,7 @@ _TYPES = (
 _MAX_RECORDS = 500
 _MAX_CHANGES = 5000
 _MAX_TEXT = 4096
+MAX_LABELS_PER_CHANGE = 500
 
 
 def _text(value: object) -> str:
@@ -133,7 +134,7 @@ def parse_history_page(raw: object) -> GmailHistoryPage:
                     if (
                         type(raw_labels) is not list
                         or not raw_labels
-                        or len(raw_labels) > 500
+                        or len(raw_labels) > MAX_LABELS_PER_CHANGE
                     ):
                         raise GmailHistoryError("invalid labels")
                     labels = tuple(_text(label) for label in raw_labels)
